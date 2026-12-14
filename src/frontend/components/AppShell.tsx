@@ -12,6 +12,7 @@ import {
 } from '@/lib/clientDataCache';
 import { formatTime12h, getManilaTimeHHMM } from '@/lib/policyUtils';
 import { useToast } from '@/frontend/components/ToastProvider';
+import NotificationBell from '@/frontend/components/NotificationBell';
 import {
   LayoutDashboard,
   DoorOpen,
@@ -116,7 +117,7 @@ export default function AppShell({ children }: AppShellProps) {
       user.role === 'admin' || user.role === 'super_admin' || user.portal === 'laptops';
     if (!canMonitorRooms && !canMonitorLaptops) return;
 
-    const ALERT_STORAGE_KEY = 'lirc_time_alerts_v1';
+    const ALERT_STORAGE_KEY = 'lirc_time_alerts_v2';
     if (alertedEventKeysRef.current.size === 0 && typeof window !== 'undefined') {
       try {
         const raw = sessionStorage.getItem(ALERT_STORAGE_KEY);
@@ -173,7 +174,8 @@ export default function AppShell({ children }: AppShellProps) {
             const endStr = formatTime12h(getManilaTimeHHMM(new Date(b.endTime)));
             toast.warning(
               `${roomLabel} (${b.borrowerName}) passed allotted time at ${endStr}. Ready for check-out.`,
-              'Room Time Ended'
+              'Room Time Ended',
+              { dedupeKey: key, href: '/rooms' }
             );
           }
         });
@@ -202,7 +204,8 @@ export default function AppShell({ children }: AppShellProps) {
               rememberAlert(overdueKey);
               toast.error(
                 `${unitLabel} (${l.borrowerName}) is overdue — return was due at ${dueStr}.`,
-                'Laptop Overdue'
+                'Laptop Overdue',
+                { dedupeKey: overdueKey, href: '/laptops?tab=overdue' }
               );
             }
           } else if (graceMinutes > 0) {
@@ -211,7 +214,8 @@ export default function AppShell({ children }: AppShellProps) {
               rememberAlert(dueKey);
               toast.warning(
                 `${unitLabel} (${l.borrowerName}) reached due time at ${dueStr} (${graceMinutes}m grace window active).`,
-                'Laptop Due Now'
+                'Laptop Due Now',
+                { dedupeKey: dueKey, href: '/laptops' }
               );
             }
           }
@@ -270,7 +274,7 @@ export default function AppShell({ children }: AppShellProps) {
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
       clearClientUserCache();
-      toast.info('Your desk session has ended.', 'Signed Out');
+      toast.info('Your desk session has ended.', 'Signed Out', { persist: false });
       router.push('/login');
       router.refresh();
     }
@@ -379,13 +383,16 @@ export default function AppShell({ children }: AppShellProps) {
             <div className="text-[11px] text-rose-100/80">{headerContextTitle}</div>
           </div>
         </div>
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle menu"
-          className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20"
-        >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationBell variant="dark" />
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Toggle menu"
+            className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Left Sidebar */}
@@ -556,6 +563,8 @@ export default function AppShell({ children }: AppShellProps) {
                 {user.portal === 'rooms' ? 'Discussion Rooms Shift' : 'Laptop Borrowing Shift'}
               </span>
             )}
+
+            <NotificationBell variant="light" />
 
             <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
               <div className="text-right">
