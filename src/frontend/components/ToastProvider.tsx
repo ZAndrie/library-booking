@@ -268,11 +268,11 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
     >
       {children}
 
-      {/* Global Floating Toast Stack (positioned clear of the top header bar) */}
+      {/* Global Floating Toast Stack (bottom-right so top-right action buttons stay clear) */}
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="fixed top-[4.25rem] right-4 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
+        className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
       >
         {toasts.map((item) => {
           const style = getNotificationVisual(item.type);
