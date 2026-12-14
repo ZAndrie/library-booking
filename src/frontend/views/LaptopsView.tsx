@@ -15,11 +15,9 @@ import {
   Clock,
   Plus,
   RotateCcw,
-  ShieldAlert,
+  AlertTriangle,
   AlertCircle,
-  Boxes,
   X,
-  Send,
   Check,
   Trash2,
   Edit2,
@@ -74,6 +72,53 @@ export default function LaptopsView() {
     return () => clearInterval(ticker);
   }, []);
 
+  // Filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [inventoryStatusFilter, setInventoryStatusFilter] = useState('all');
+
+  // Lend Laptop Modal State
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [checkoutData, setCheckoutData] = useState({
+    laptopId: '',
+    borrowerName: '',
+    borrowerId: '',
+    borrowerEmail: '',
+    borrowerContact: '',
+    dueDate: new Date().toISOString().split('T')[0],
+    dueTime: DEFAULT_SYSTEM_POLICIES.operatingHoursEnd,
+    checkoutAccessories: ['Charger', 'Sleeve'],
+    checkoutNotes: '',
+  });
+  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
+
+  // Return Modal State
+  const [returningLoan, setReturningLoan] = useState<LaptopLoan | null>(null);
+  const [returnCondition, setReturnCondition] = useState<
+    'excellent' | 'good' | 'fair' | 'damaged'
+  >('excellent');
+  const [returnNotes, setReturnNotes] = useState('');
+  const [returnSubmitting, setReturnSubmitting] = useState(false);
+  const [returnError, setReturnError] = useState('');
+
+  // Add / Edit Laptop Modal State
+  const [showAddLaptopModal, setShowAddLaptopModal] = useState(false);
+  const [editingLaptopId, setEditingLaptopId] = useState<string | null>(null);
+  const [newLaptopData, setNewLaptopData] = useState({
+    assetTag: '',
+    serialNumber: '',
+    brand: 'Lenovo',
+    model: '',
+    specs: '',
+    condition: 'excellent' as 'excellent' | 'good' | 'fair' | 'damaged',
+    status: 'available' as 'available' | 'borrowed' | 'under_maintenance' | 'decommissioned',
+    location: 'Library Shelf A',
+    accessories: 'Charger, Padded Sleeve',
+    notes: '',
+  });
+  const [addLaptopError, setAddLaptopError] = useState('');
+  const [addLaptopSubmitting, setAddLaptopSubmitting] = useState(false);
+
   useEffect(() => {
     fetchClientUser()
       .then((u) => u && setCurrentUser(u))
@@ -108,51 +153,6 @@ export default function LaptopsView() {
     }
   }, []);
 
-  // Filters
-  const [searchQuery, setSearchQuery] = useState('');
-  const [inventoryStatusFilter, setInventoryStatusFilter] = useState('all');
-
-  // Checkout Modal State
-  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
-  const [checkoutData, setCheckoutData] = useState({
-    laptopId: '',
-    borrowerName: '',
-    borrowerId: '',
-    borrowerEmail: '',
-    borrowerContact: '',
-    dueDate: new Date().toISOString().split('T')[0],
-    dueTime: DEFAULT_SYSTEM_POLICIES.operatingHoursEnd,
-    checkoutAccessories: ['65W Charger', 'Padded Sleeve'],
-    checkoutNotes: '',
-  });
-  const [checkoutError, setCheckoutError] = useState('');
-  const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
-
-  // Return Modal State
-  const [returningLoan, setReturningLoan] = useState<LaptopLoan | null>(null);
-  const [returnCondition, setReturnCondition] = useState<'excellent' | 'good' | 'fair' | 'damaged'>('excellent');
-  const [returnNotes, setReturnNotes] = useState('');
-  const [returnSubmitting, setReturnSubmitting] = useState(false);
-  const [returnError, setReturnError] = useState('');
-
-  // Add / Edit Laptop Modal State
-  const [showAddLaptopModal, setShowAddLaptopModal] = useState(false);
-  const [editingLaptopId, setEditingLaptopId] = useState<string | null>(null);
-  const [newLaptopData, setNewLaptopData] = useState({
-    assetTag: '',
-    serialNumber: '',
-    brand: 'Lenovo',
-    model: '',
-    specs: '',
-    condition: 'excellent' as 'excellent' | 'good' | 'fair' | 'damaged',
-    status: 'available' as 'available' | 'borrowed' | 'under_maintenance' | 'decommissioned',
-    location: 'Counter Desk Shelf A',
-    accessories: 'Charger, Padded Sleeve',
-    notes: '',
-  });
-  const [addLaptopError, setAddLaptopError] = useState('');
-  const [addLaptopSubmitting, setAddLaptopSubmitting] = useState(false);
-
   const openAddLaptopModal = () => {
     setEditingLaptopId(null);
     setAddLaptopError('');
@@ -164,7 +164,7 @@ export default function LaptopsView() {
       specs: '',
       condition: 'excellent',
       status: 'available',
-      location: 'Counter Desk Shelf A',
+      location: 'Library Shelf A',
       accessories: 'Charger, Padded Sleeve',
       notes: '',
     });
@@ -182,7 +182,7 @@ export default function LaptopsView() {
       specs: item.specs || '',
       condition: item.condition || 'excellent',
       status: item.status || 'available',
-      location: item.location || 'Counter Desk Shelf A',
+      location: item.location || 'Library Shelf A',
       accessories: Array.isArray(item.accessoriesIncluded) ? item.accessoriesIncluded.join(', ') : '',
       notes: item.notes || '',
     });
@@ -220,24 +220,20 @@ export default function LaptopsView() {
   };
 
   const handleDeleteLaptop = async (id: string, assetTag: string) => {
-    if (
-      !confirm(
-        `Are you sure you want to permanently decommission and remove laptop ${assetTag}? This action is restricted to Super Administrators.`
-      )
-    ) {
+    if (!confirm(`Remove laptop ${assetTag} permanently?`)) {
       return;
     }
     try {
       const res = await fetch(`/api/laptops/${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || 'Failed to delete laptop');
+        toast.error(data.error || 'Could not remove laptop');
         return;
       }
-      toast.success(`Laptop ${assetTag} removed from inventory.`, 'Laptop Deleted');
+      toast.success(`Laptop ${assetTag} removed.`, 'Laptop Removed');
       await fetchLaptops();
     } catch (err: any) {
-      toast.error(err.message || 'Error deleting laptop');
+      toast.error(err.message || 'Could not remove laptop');
     }
   };
 
@@ -291,11 +287,11 @@ export default function LaptopsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        const msg = data.error || 'Failed to checkout laptop';
+        const msg = data.error || 'Could not lend laptop';
         setCheckoutError(msg);
-        toast.error(msg, 'Checkout Failed');
+        toast.error(msg, 'Borrowing Failed');
       } else {
-        toast.success(`Laptop issued to ${checkoutData.borrowerName}.`, 'Laptop Checked Out');
+        toast.success(`Laptop lent to ${checkoutData.borrowerName}.`, 'Laptop Lent Out');
         setShowCheckoutModal(false);
         setCheckoutData({
           laptopId: '',
@@ -305,16 +301,16 @@ export default function LaptopsView() {
           borrowerContact: '',
           dueDate: new Date().toISOString().split('T')[0],
           dueTime: policies.operatingHoursEnd,
-          checkoutAccessories: ['65W Charger', 'Padded Sleeve'],
+          checkoutAccessories: ['Charger', 'Sleeve'],
           checkoutNotes: '',
         });
         fetchLaptops();
         fetchLoans();
       }
     } catch (err: any) {
-      const msg = err.message || 'Error occurred while checking out';
+      const msg = err.message || 'Could not lend laptop';
       setCheckoutError(msg);
-      toast.error(msg, 'Checkout Failed');
+      toast.error(msg, 'Borrowing Failed');
     } finally {
       setCheckoutSubmitting(false);
     }
@@ -339,7 +335,7 @@ export default function LaptopsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        const msg = data.error || 'Failed to return laptop';
+        const msg = data.error || 'Could not record return';
         setReturnError(msg);
         toast.error(msg, 'Return Failed');
       } else {
@@ -352,7 +348,7 @@ export default function LaptopsView() {
         fetchLoans();
       }
     } catch (err: any) {
-      const msg = err.message || 'Error during return';
+      const msg = err.message || 'Could not record return';
       setReturnError(msg);
       toast.error(msg, 'Return Failed');
     } finally {
@@ -367,7 +363,10 @@ export default function LaptopsView() {
 
     try {
       const accessories = newLaptopData.accessories
-        ? newLaptopData.accessories.split(',').map((s) => s.trim()).filter(Boolean)
+        ? newLaptopData.accessories
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
         : [];
 
       const endpoint = editingLaptopId ? `/api/laptops/${editingLaptopId}` : '/api/laptops';
@@ -392,13 +391,15 @@ export default function LaptopsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        const msg = data.error || `Failed to ${editingLaptopId ? 'update' : 'add'} laptop`;
+        const msg = data.error || `Could not ${editingLaptopId ? 'update' : 'add'} laptop`;
         setAddLaptopError(msg);
-        toast.error(msg, editingLaptopId ? 'Update Failed' : 'Creation Failed');
+        toast.error(msg, editingLaptopId ? 'Update Failed' : 'Could Not Add Laptop');
       } else {
         toast.success(
-          `${newLaptopData.assetTag.toUpperCase()} (${newLaptopData.brand} ${newLaptopData.model}) ${editingLaptopId ? 'changes saved' : 'added'}.`,
-          editingLaptopId ? 'Laptop Updated' : 'Laptop Created'
+          `${newLaptopData.assetTag.toUpperCase()} (${newLaptopData.brand} ${
+            newLaptopData.model
+          }) ${editingLaptopId ? 'saved' : 'added'}.`,
+          editingLaptopId ? 'Laptop Updated' : 'Laptop Added'
         );
         setShowAddLaptopModal(false);
         setEditingLaptopId(null);
@@ -410,14 +411,15 @@ export default function LaptopsView() {
           specs: '',
           condition: 'excellent',
           status: 'available',
-          location: 'Counter Desk Shelf A',
+          location: 'Library Shelf A',
           accessories: 'Charger, Padded Sleeve',
           notes: '',
         });
         fetchLaptops();
       }
     } catch (err: any) {
-      const msg = err.message || `Error ${editingLaptopId ? 'updating' : 'adding'} laptop`;
+      const msg =
+        err.message || `Error while ${editingLaptopId ? 'updating' : 'adding'} laptop`;
       setAddLaptopError(msg);
       toast.error(msg);
     } finally {
@@ -425,105 +427,116 @@ export default function LaptopsView() {
     }
   };
 
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
+
   return (
     <>
       <div className="space-y-6">
-        {/* Header with Subsystem Identifier */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
-                Library Booking System
-              </span>
-              <h1 className="font-serif font-bold text-2xl text-slate-900 tracking-tight">
-                Laptop Borrowing Management
-              </h1>
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950">
+              Laptop Borrowing
+            </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Counter checkout terminal for portable hardware, condition inspection, and overdue monitoring.
+              Lend laptops to students, track due times, and inspect returned units.
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => {
-                setCheckoutData({ ...checkoutData, laptopId: availableLaptops[0]?._id || '' });
+                setCheckoutError('');
                 setShowCheckoutModal(true);
               }}
-              disabled={availableLaptops.length === 0}
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
             >
-              <Send className="w-4 h-4 text-emerald-300" />
-              Checkout Laptop
+              <Plus className="w-3.5 h-3.5" />
+              <span>Lend Laptop</span>
             </button>
-            {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') && (
+            {isAdmin && (
               <button
+                type="button"
                 onClick={openAddLaptopModal}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-all shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
-                <Plus className="w-4 h-4 text-slate-500" />
-                Add Laptop to Inventory
+                <Plus className="w-3.5 h-3.5 text-slate-600" />
+                <span>Add Laptop</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* View Switcher Tabs */}
-        <div className="flex border-b border-slate-200 gap-4">
+        {/* Tabs */}
+        <div className="flex border-b border-slate-200 gap-6 overflow-x-auto">
           <button
+            type="button"
             onClick={() => setActiveTab('desk')}
-            className={`pb-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'desk'
-                ? 'border-[#8B1515] text-[#8B1515]'
+                ? 'border-[#8B1515] text-slate-950'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Clock className="w-4 h-4" />
-            Active Loans Desk ({activeLoans.length})
+            <Clock className="w-3.5 h-3.5" />
+            <span>Borrowed Now ({activeLoans.length})</span>
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveTab('overdue')}
-            className={`pb-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'overdue'
                 ? 'border-[#8B1515] text-[#8B1515]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <ShieldAlert className="w-4 h-4" />
-            Overdue Tracker ({overdueLoans.length})
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>Overdue ({overdueLoans.length})</span>
           </button>
+
           <button
+            type="button"
             onClick={() => setActiveTab('inventory')}
-            className={`pb-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'inventory'
-                ? 'border-[#8B1515] text-[#8B1515]'
+                ? 'border-[#8B1515] text-slate-950'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Laptop className="w-4 h-4" />
-            Laptop Inventory ({laptops.length})
+            <Laptop className="w-3.5 h-3.5" />
+            <span>All Laptops ({laptops.length})</span>
           </button>
         </div>
 
-        {/* TAB 1: ACTIVE LOANS */}
+        {/* Tab 1: Active Loans */}
         {activeTab === 'desk' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between text-xs text-slate-500">
               <span>
-                Currently <strong>{activeLoans.length}</strong> devices out on loan across campus.
+                {loading
+                  ? 'Loading...'
+                  : `${activeLoans.length} ${
+                      activeLoans.length === 1 ? 'laptop' : 'laptops'
+                    } currently borrowed`}
               </span>
               <button
-                onClick={() => setShowCheckoutModal(true)}
-                className="text-[#8B1515] hover:underline font-semibold"
+                type="button"
+                onClick={() => {
+                  setCheckoutError('');
+                  setShowCheckoutModal(true);
+                }}
+                className="text-[#8B1515] hover:underline font-medium cursor-pointer"
               >
-                + Issue New Loan Over Counter
+                + Lend a laptop
               </button>
             </div>
 
             {activeLoans.length === 0 ? (
-              <div className="bg-white border border-dashed border-slate-300 rounded-xl py-12 text-center text-xs text-slate-500 shadow-sm">
-                <Laptop className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50" />
-                No laptops currently checked out. All available devices are safe in inventory.
+              <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
+                <Laptop className="w-7 h-7 text-slate-300 mx-auto mb-2" />
+                <p>No laptops are currently borrowed.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -547,78 +560,77 @@ export default function LaptopsView() {
                   return (
                     <div
                       key={loan._id}
-                      className={`bg-white border rounded-xl p-5 shadow-sm flex flex-col justify-between transition-all ${
-                        isOverdue
-                          ? 'border-rose-300 ring-1 ring-rose-200'
-                          : 'border-slate-200'
+                      className={`bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 ${
+                        isOverdue ? 'border-l-4 border-l-[#8B1515]' : ''
                       }`}
                     >
-                      <div>
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-base text-slate-900 font-mono">
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-mono font-semibold text-sm text-slate-950">
                               {loan.laptopId?.assetTag}
-                            </span>
-                            <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                            </div>
+                            <div className="text-xs text-slate-500">
                               {loan.laptopId?.brand} {loan.laptopId?.model}
-                            </span>
+                            </div>
                           </div>
 
                           {isOverdue ? (
-                            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">
-                              OVERDUE
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-rose-50 text-[#8B1515] border border-rose-200">
+                              Overdue
                             </span>
                           ) : isInGraceWindow ? (
-                            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
-                              DUE (GRACE)
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                              Due Now
                             </span>
                           ) : (
-                            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">
-                              ACTIVE LOAN
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
+                              Borrowed
                             </span>
                           )}
                         </div>
 
-                        {/* Borrower Details */}
-                        <div className="bg-slate-50 rounded-lg p-3 border border-slate-200 text-xs space-y-1 mb-3">
+                        <div className="bg-slate-50 rounded-lg p-3 border border-slate-200/70 text-xs space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-slate-500">Borrower:</span>
-                            <span className="font-bold text-slate-900">{loan.borrowerName}</span>
+                            <span className="text-slate-500">Student</span>
+                            <span className="font-semibold text-slate-900">{loan.borrowerName}</span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-slate-500">Student/Staff ID:</span>
-                            <span className="font-mono text-[#8B1515] font-semibold">{loan.borrowerId}</span>
+                            <span className="text-slate-500">ID Number</span>
+                            <span className="font-mono text-slate-800">{loan.borrowerId}</span>
                           </div>
                           {loan.borrowerContact && (
                             <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Phone:</span>
+                              <span className="text-slate-500">Phone</span>
                               <span className="text-slate-700">{loan.borrowerContact}</span>
                             </div>
                           )}
                         </div>
 
-                        <div className="text-xs text-slate-600 space-y-1 mb-3">
-                          <div className="flex items-center gap-2">
-                            <Clock className="w-3.5 h-3.5 text-slate-400" />
-                            <span>Borrowed at <strong>{borrowedTime}</strong></span>
+                        <div className="text-xs text-slate-600 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-500">Borrowed at</span>
+                            <span className="tabular-nums text-slate-800">{borrowedTime}</span>
                           </div>
-                          <div
-                            className={`flex items-center gap-2 font-medium ${
-                              isOverdue ? 'text-rose-600 font-bold' : 'text-slate-700'
-                            }`}
-                          >
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            <span>Due: <strong>{dueDateStr} at {dueTime}</strong></span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-500">Due back</span>
+                            <span
+                              className={`tabular-nums font-medium ${
+                                isOverdue ? 'text-[#8B1515]' : 'text-slate-900'
+                              }`}
+                            >
+                              {dueDateStr} at {dueTime}
+                            </span>
                           </div>
 
                           {loan.checkoutAccessories?.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1">
+                            <div className="pt-2 flex flex-wrap gap-1.5">
                               {loan.checkoutAccessories.map((acc, i) => (
                                 <span
                                   key={i}
-                                  className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded inline-flex items-center gap-1"
+                                  className="text-[11px] px-2 py-0.5 bg-slate-100 text-slate-600 rounded inline-flex items-center gap-1"
                                 >
-                                  <Check className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                                  <Check className="w-3 h-3 text-emerald-600 shrink-0" />
                                   <span>{acc}</span>
                                 </span>
                               ))}
@@ -627,20 +639,22 @@ export default function LaptopsView() {
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                         <span className="text-[11px] text-slate-500">
-                          Issued by {loan.staffIssuerId?.name || 'Staff'}
+                          Lent by {loan.staffIssuerId?.name || 'Staff'}
                         </span>
                         <button
+                          type="button"
                           onClick={() => {
                             setReturningLoan(loan);
                             setReturnCondition('excellent');
                             setReturnNotes('');
+                            setReturnError('');
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+                          className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
-                          Process Return & Restock
+                          <span>Return Laptop</span>
                         </button>
                       </div>
                     </div>
@@ -651,719 +665,717 @@ export default function LaptopsView() {
           </div>
         )}
 
-        {/* TAB 2: OVERDUE RADAR */}
+        {/* Tab 2: Overdue */}
         {activeTab === 'overdue' && (
           <div className="space-y-4">
             <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3">
-              <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-[#8B1515] shrink-0 mt-0.5" />
               <div>
-                <h3 className="text-sm font-bold text-rose-900">Overdue Equipment Radar</h3>
-                <p className="text-xs text-rose-700 mt-0.5">
-                  Devices below have passed their expected checkout duration. Staff should prompt borrowers to return the units immediately.
+                <h3 className="text-xs font-semibold text-slate-950">Overdue Laptops</h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  These laptops have passed their return time. Contact the student so the unit can be returned.
                 </p>
               </div>
             </div>
 
             {overdueLoans.length === 0 ? (
-              <div className="bg-white border border-dashed border-slate-300 rounded-xl py-12 text-center text-xs text-emerald-700 flex flex-col items-center gap-2 shadow-sm">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                <span>Zero overdue devices! All equipment is accounted for within schedule.</span>
+              <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
+                <CheckCircle2 className="w-7 h-7 text-emerald-600" />
+                <span>No overdue laptops right now.</span>
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                <table className="w-full text-left text-xs text-slate-700">
-                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                    <tr>
-                      <th className="py-3 px-4">Asset Tag</th>
-                      <th className="py-3 px-4">Borrower Info</th>
-                      <th className="py-3 px-4">Contact</th>
-                      <th className="py-3 px-4">Was Due At</th>
-                      <th className="py-3 px-4 text-right">Desk Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {overdueLoans.map((loan) => (
-                      <tr key={loan._id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900 font-mono">{loan.laptopId?.assetTag}</div>
-                          <div className="text-[11px] text-slate-500">
-                            {loan.laptopId?.brand} {loan.laptopId?.model}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-900">{loan.borrowerName}</div>
-                          <div className="text-[11px] text-[#8B1515] font-mono">
-                            ID: {loan.borrowerId}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div>{loan.borrowerContact || 'No phone'}</div>
-                          <div className="text-[11px] text-slate-500">{loan.borrowerEmail}</div>
-                        </td>
-                        <td className="py-3 px-4 font-bold text-rose-600">
-                          {new Date(loan.dueAt).toLocaleString([], {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            onClick={() => {
-                              setReturningLoan(loan);
-                              setReturnCondition('excellent');
-                              setReturnNotes('');
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
-                          >
-                            Check-in Return
-                          </button>
-                        </td>
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="py-3 px-4">Laptop</th>
+                        <th className="py-3 px-4">Student</th>
+                        <th className="py-3 px-4">Contact</th>
+                        <th className="py-3 px-4">Due Time</th>
+                        <th className="py-3 px-4 text-right">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {overdueLoans.map((loan) => (
+                        <tr key={loan._id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-slate-950 font-mono">
+                              {loan.laptopId?.assetTag}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {loan.laptopId?.brand} {loan.laptopId?.model}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-medium text-slate-900">{loan.borrowerName}</div>
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              {loan.borrowerId}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div>{loan.borrowerContact || 'No phone'}</div>
+                            <div className="text-[11px] text-slate-500">{loan.borrowerEmail}</div>
+                          </td>
+                          <td className="py-3 px-4 font-medium text-[#8B1515] tabular-nums">
+                            {new Date(loan.dueAt).toLocaleString([], {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReturningLoan(loan);
+                                setReturnCondition('excellent');
+                                setReturnNotes('');
+                                setReturnError('');
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Return
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
         )}
 
-        {/* TAB 3: LAPTOP INVENTORY */}
+        {/* Tab 3: All Laptops */}
         {activeTab === 'inventory' && (
           <div className="space-y-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center gap-3">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center gap-3">
               <div className="flex-1 min-w-[200px] relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search by Asset Tag, Brand, Model, Serial Number..."
+                  placeholder="Search by tag, brand, model, or serial number..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B1515]"
+                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                 />
               </div>
 
-              <div>
-                <select
-                  value={inventoryStatusFilter}
-                  onChange={(e) => setInventoryStatusFilter(e.target.value)}
-                  className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B1515]"
-                >
-                  <option value="all">All Device Statuses</option>
-                  <option value="available">Available on Shelf</option>
-                  <option value="borrowed">Currently Borrowed</option>
-                  <option value="under_maintenance">Under Maintenance</option>
-                  <option value="decommissioned">Decommissioned</option>
-                </select>
-              </div>
+              <select
+                value={inventoryStatusFilter}
+                onChange={(e) => setInventoryStatusFilter(e.target.value)}
+                className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              >
+                <option value="all">All Statuses</option>
+                <option value="available">Available</option>
+                <option value="borrowed">Borrowed</option>
+                <option value="under_maintenance">In Repair</option>
+                <option value="decommissioned">Retired</option>
+              </select>
 
-              <div className="text-xs text-slate-500 ml-auto font-medium">
-                Total Laptops: <strong className="text-slate-800">{filteredInventory.length}</strong> devices
+              <div className="text-xs text-slate-500 ml-auto tabular-nums">
+                {filteredInventory.length} {filteredInventory.length === 1 ? 'laptop' : 'laptops'}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredInventory.length === 0 ? (
-                <div className="col-span-full bg-white border border-dashed border-slate-300 rounded-2xl py-12 px-4 text-center text-xs text-slate-500 shadow-sm flex flex-col items-center justify-center">
-                  <Laptop className="w-10 h-10 text-slate-400 mb-2 opacity-50" />
-                  <p className="font-semibold text-slate-700 text-sm">No laptops registered in inventory</p>
-                  <p className="text-slate-500 max-w-sm mt-1">
-                    Add laptop hardware to track asset tags, monitor checkout loans, and audit returns.
-                  </p>
-                  {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') && (
+                <div className="col-span-full bg-white border border-slate-200 rounded-xl py-12 px-4 text-center text-xs text-slate-500">
+                  <Laptop className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <p className="font-medium text-slate-800 text-sm">No laptops added yet</p>
+                  {isAdmin && (
                     <button
+                      type="button"
                       onClick={openAddLaptopModal}
-                      className="mt-4 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-sm text-xs transition-colors cursor-pointer"
+                      className="mt-3 px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white font-semibold rounded-lg text-xs cursor-pointer"
                     >
-                      + Add Laptop to Inventory
+                      + Add Laptop
                     </button>
                   )}
                 </div>
               ) : (
-                filteredInventory.map((item) => (
-                  <div
-                    key={item._id}
-                    className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="bg-slate-800 text-white p-3.5 flex items-start justify-between">
-                        <div>
-                          <div className="font-mono font-bold text-sm text-white">{item.assetTag}</div>
-                          <div className="text-xs text-slate-300">{item.brand} {item.model}</div>
+                filteredInventory.map((item) => {
+                  const isAvailable = item.status === 'available';
+                  return (
+                    <div
+                      key={item._id}
+                      className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-mono text-xs font-semibold text-slate-900">
+                              {item.assetTag}
+                            </div>
+                            <h3 className="text-base font-semibold text-slate-950">
+                              {item.brand} {item.model}
+                            </h3>
+                          </div>
+
+                          <span
+                            className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${
+                              isAvailable
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : item.status === 'borrowed'
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            {isAvailable
+                              ? 'Available'
+                              : item.status === 'borrowed'
+                              ? 'Borrowed'
+                              : item.status === 'decommissioned'
+                              ? 'Retired'
+                              : 'In Repair'}
+                          </span>
                         </div>
 
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            item.status === 'available'
-                              ? 'bg-emerald-900/80 text-emerald-300 border border-emerald-500/30'
-                              : 'bg-blue-900/80 text-blue-300 border border-blue-500/30'
-                          }`}
-                        >
-                          {item.status.replace('_', ' ').toUpperCase()}
-                        </span>
+                        <div className="text-xs text-slate-600 space-y-1">
+                          <div>{item.specs}</div>
+                          <div className="text-slate-500">
+                            Serial: <span className="font-mono">{item.serialNumber}</span>
+                          </div>
+                          <div className="text-slate-500">Location: {item.location}</div>
+                          <div className="capitalize text-slate-600">
+                            Condition: <strong className="font-medium text-slate-900">{item.condition}</strong>
+                          </div>
+                          {item.accessoriesIncluded && item.accessoriesIncluded.length > 0 && (
+                            <div className="text-slate-500">
+                              Includes: {item.accessoriesIncluded.join(', ')}
+                            </div>
+                          )}
+                          {item.notes && (
+                            <div className="text-[11px] text-slate-500">{item.notes}</div>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="p-4 space-y-2 text-xs text-slate-600">
-                        <p>
-                          <strong className="text-slate-700">Specs:</strong> {item.specs}
-                        </p>
-                        <p>
-                          <strong className="text-slate-700">Serial No:</strong> <span className="font-mono">{item.serialNumber}</span>
-                        </p>
-                        <p>
-                          <strong className="text-slate-700">Shelf Location:</strong> {item.location}
-                        </p>
-                        <p>
-                          <strong className="text-slate-700">Condition:</strong>{' '}
-                          <span className="capitalize font-semibold text-emerald-700">{item.condition}</span>
-                        </p>
-                        {item.accessoriesIncluded && item.accessoriesIncluded.length > 0 && (
-                          <p>
-                            <strong className="text-slate-700">Accessories:</strong> {item.accessoriesIncluded.join(', ')}
-                          </p>
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                        {isAvailable ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckoutData({ ...checkoutData, laptopId: item._id });
+                              setCheckoutError('');
+                              setShowCheckoutModal(true);
+                            }}
+                            className="px-3 py-1.5 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Lend Laptop
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">
+                            {item.status === 'borrowed'
+                              ? 'Out with student'
+                              : item.status === 'decommissioned'
+                              ? 'Retired'
+                              : 'Under repair'}
+                          </span>
                         )}
-                        {item.notes && (
-                          <p className="text-slate-500 italic text-[11px]">{item.notes}</p>
-                        )}
+
+                        <div className="flex items-center gap-1.5">
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => openEditLaptopModal(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                            >
+                              <Edit2 className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+
+                          {currentUser?.role === 'super_admin' && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLaptop(item._id, item.assetTag)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md transition-colors cursor-pointer"
+                              title="Remove Laptop"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
-
-                    <div className="p-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs bg-slate-50/50">
-                      {item.status === 'available' ? (
-                        <button
-                          onClick={() => {
-                            setCheckoutData({ ...checkoutData, laptopId: item._id });
-                            setShowCheckoutModal(true);
-                          }}
-                          className="px-3 py-1.5 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-                        >
-                          Direct Checkout
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-slate-500 font-medium">
-                          {item.status === 'borrowed' ? 'Out on active loan' : item.status === 'decommissioned' ? 'Decommissioned' : 'In repair'}
-                        </span>
-                      )}
-
-                      <div className="flex items-center gap-1.5">
-                        {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') && (
-                          <button
-                            onClick={() => openEditLaptopModal(item)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
-                            title="Edit Laptop Details (Admin)"
-                          >
-                            <Edit2 className="w-3.5 h-3.5 text-[#8B1515]" />
-                            <span>Edit</span>
-                          </button>
-                        )}
-
-                        {currentUser?.role === 'super_admin' && (
-                          <button
-                            onClick={() => handleDeleteLaptop(item._id, item.assetTag)}
-                            className="p-1.5 text-rose-500 hover:text-white hover:bg-rose-600 rounded-lg transition-colors cursor-pointer"
-                            title="Permanently Delete Hardware (Super Admin Only)"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
         )}
       </div>
 
-        {/* MODAL: CHECKOUT LAPTOP */}
-        {showCheckoutModal && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-            <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                  <Laptop className="w-5 h-5 text-emerald-600" />
-                  Issue Laptop Checkout Over Counter
-                </h3>
-                <button onClick={() => setShowCheckoutModal(false)} className="text-slate-400 hover:text-slate-600">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {checkoutError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{checkoutError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleCheckoutSubmit} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Select Available Laptop *
-                  </label>
-                  <select
-                    required
-                    value={checkoutData.laptopId}
-                    onChange={(e) =>
-                      setCheckoutData({ ...checkoutData, laptopId: e.target.value })
-                    }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                  >
-                    <option value="">-- Choose Laptop from Shelf --</option>
-                    {availableLaptops.map((l) => (
-                      <option key={l._id} value={l._id}>
-                        {l.assetTag} - {l.brand} {l.model} ({l.condition} condition)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Student / Borrower Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Alex Rivera"
-                      value={checkoutData.borrowerName}
-                      onChange={(e) =>
-                        setCheckoutData({ ...checkoutData, borrowerName: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Student / Staff ID *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. STU-1092"
-                      value={checkoutData.borrowerId}
-                      onChange={(e) =>
-                        setCheckoutData({ ...checkoutData, borrowerId: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Phone Number
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="+1 555-7721"
-                      value={checkoutData.borrowerContact}
-                      onChange={(e) =>
-                        setCheckoutData({ ...checkoutData, borrowerContact: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Borrower Email
-                    </label>
-                    <input
-                      type="email"
-                      placeholder="alex.rivera@student.edu"
-                      value={checkoutData.borrowerEmail}
-                      onChange={(e) =>
-                        setCheckoutData({ ...checkoutData, borrowerEmail: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Return Due Date *
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={checkoutData.dueDate}
-                      onChange={(e) =>
-                        setCheckoutData({ ...checkoutData, dueDate: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Return Due Time *
-                    </label>
-                    <input
-                      type="time"
-                      required
-                      value={checkoutData.dueTime}
-                      onChange={(e) =>
-                        setCheckoutData({ ...checkoutData, dueTime: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowCheckoutModal(false)}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={checkoutSubmitting}
-                    className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] text-white font-semibold shadow-sm disabled:opacity-50"
-                  >
-                    {checkoutSubmitting ? 'Recording Loan...' : 'Hand Over & Authorize Loan'}
-                  </button>
-                </div>
-              </form>
+      {/* Modal: Lend Laptop */}
+      {showCheckoutModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-semibold text-base text-slate-950">Lend a Laptop</h3>
+              <button
+                type="button"
+                onClick={() => setShowCheckoutModal(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-md cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-          </div>
-        )}
 
-        {/* MODAL: RETURN INSPECTION */}
-        {returningLoan && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                  <RotateCcw className="w-5 h-5 text-emerald-600" />
-                  Laptop Return & Condition Inspection
-                </h3>
-                <button onClick={() => setReturningLoan(null)} className="text-slate-400 hover:text-slate-600">
-                  <X className="w-5 h-5" />
-                </button>
+            {checkoutError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{checkoutError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCheckoutSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Laptop *</label>
+                <select
+                  required
+                  value={checkoutData.laptopId}
+                  onChange={(e) =>
+                    setCheckoutData({ ...checkoutData, laptopId: e.target.value })
+                  }
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                >
+                  <option value="">Choose an available laptop...</option>
+                  {availableLaptops.map((l) => (
+                    <option key={l._id} value={l._id}>
+                      {l.assetTag} — {l.brand} {l.model} ({l.condition})
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              {returnError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                  {returnError}
-                </div>
-              )}
-
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  Device:{' '}
-                  <strong className="text-slate-900">
-                    {returningLoan.laptopId?.assetTag} ({returningLoan.laptopId?.brand}{' '}
-                    {returningLoan.laptopId?.model})
-                  </strong>
-                </div>
-                <div>
-                  Returned by:{' '}
-                  <strong className="text-[#8B1515]">
-                    {returningLoan.borrowerName} ({returningLoan.borrowerId})
-                  </strong>
-                </div>
-              </div>
-
-              <form onSubmit={handleReturnSubmit} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Condition Assessment *
-                  </label>
-                  <select
-                    value={returnCondition}
-                    onChange={(e: any) => setReturnCondition(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                  >
-                    <option value="excellent">Excellent - No scratches, clean, fully functional</option>
-                    <option value="good">Good - Normal minor cosmetic wear</option>
-                    <option value="fair">Fair - Heavy smudges, noticeable scuffs</option>
-                    <option value="damaged">Damaged - Cracked screen or key issue (Sent to repair)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Inspection Remarks
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="e.g. Charger returned in pouch, no physical damage detected."
-                    value={returnNotes}
-                    onChange={(e) => setReturnNotes(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                  />
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setReturningLoan(null)}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={returnSubmitting}
-                    className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-sm disabled:opacity-50"
-                  >
-                    {returnSubmitting ? 'Checking In...' : 'Confirm Return & Restock'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* MODAL: ADD / EDIT LAPTOP */}
-        {showAddLaptopModal && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-            <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-3.5 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                  {editingLaptopId ? (
-                    <Edit2 className="w-5 h-5 text-[#8B1515]" />
-                  ) : (
-                    <Boxes className="w-5 h-5 text-emerald-600" />
-                  )}
-                  {editingLaptopId ? 'Edit Laptop Details' : 'Add Laptop to Inventory'}
-                </h3>
-                <button onClick={() => setShowAddLaptopModal(false)} className="text-slate-400 hover:text-slate-600">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {addLaptopError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                  {addLaptopError}
-                </div>
-              )}
-
-              <form onSubmit={handleAddLaptopSubmit} className="space-y-2.5 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Asset Tag *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. LAP-006"
-                      value={newLaptopData.assetTag}
-                      onChange={(e) =>
-                        setNewLaptopData({ ...newLaptopData, assetTag: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Serial Number *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. SN-992140"
-                      value={newLaptopData.serialNumber}
-                      onChange={(e) =>
-                        setNewLaptopData({ ...newLaptopData, serialNumber: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Brand *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Lenovo, Dell, HP, Apple"
-                      value={newLaptopData.brand}
-                      onChange={(e) =>
-                        setNewLaptopData({ ...newLaptopData, brand: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Model *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. ThinkPad E14"
-                      value={newLaptopData.model}
-                      onChange={(e) =>
-                        setNewLaptopData({ ...newLaptopData, model: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Hardware Specifications *
-                  </label>
+                  <label className="block font-medium text-slate-700 mb-1">Student Name *</label>
                   <input
                     type="text"
                     required
-                    placeholder="i5 12th Gen, 16GB RAM, 512GB SSD, 14&quot; FHD"
-                    value={newLaptopData.specs}
+                    placeholder="e.g. Juan Dela Cruz"
+                    value={checkoutData.borrowerName}
                     onChange={(e) =>
-                      setNewLaptopData({ ...newLaptopData, specs: e.target.value })
+                      setCheckoutData({ ...checkoutData, borrowerName: e.target.value })
                     }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
                   />
                 </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Student ID *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 2026-1042"
+                    value={checkoutData.borrowerId}
+                    onChange={(e) =>
+                      setCheckoutData({ ...checkoutData, borrowerId: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Phone Number (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="0917-000-0000"
+                    value={checkoutData.borrowerContact}
+                    onChange={(e) =>
+                      setCheckoutData({ ...checkoutData, borrowerContact: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Email (optional)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="student@cjc.edu.ph"
+                    value={checkoutData.borrowerEmail}
+                    onChange={(e) =>
+                      setCheckoutData({ ...checkoutData, borrowerEmail: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Due Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={checkoutData.dueDate}
+                    onChange={(e) =>
+                      setCheckoutData({ ...checkoutData, dueDate: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Due Time *</label>
+                  <input
+                    type="time"
+                    required
+                    value={checkoutData.dueTime}
+                    onChange={(e) =>
+                      setCheckoutData({ ...checkoutData, dueTime: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCheckoutModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={checkoutSubmitting}
+                  className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] text-white font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {checkoutSubmitting ? 'Saving...' : 'Confirm Lending'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Return Check */}
+      {returningLoan && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-semibold text-base text-slate-950">Return Laptop</h3>
+              <button
+                type="button"
+                onClick={() => setReturningLoan(null)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-md cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {returnError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                {returnError}
+              </div>
+            )}
+
+            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200/80 text-xs space-y-1">
+              <div>
+                Laptop:{' '}
+                <strong className="text-slate-900">
+                  {returningLoan.laptopId?.assetTag} ({returningLoan.laptopId?.brand}{' '}
+                  {returningLoan.laptopId?.model})
+                </strong>
+              </div>
+              <div>
+                Student:{' '}
+                <strong className="text-slate-900">
+                  {returningLoan.borrowerName} ({returningLoan.borrowerId})
+                </strong>
+              </div>
+            </div>
+
+            <form onSubmit={handleReturnSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Laptop Condition *
+                </label>
+                <select
+                  value={returnCondition}
+                  onChange={(e: any) => setReturnCondition(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                >
+                  <option value="excellent">Excellent — Clean, no marks, works great</option>
+                  <option value="good">Good — Light normal wear</option>
+                  <option value="fair">Fair — Noticeable scratches or smudges</option>
+                  <option value="damaged">Damaged — Needs repair</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Notes (optional)</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Charger returned in sleeve, no issues."
+                  value={returnNotes}
+                  onChange={(e) => setReturnNotes(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReturningLoan(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={returnSubmitting}
+                  className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {returnSubmitting ? 'Saving...' : 'Confirm Return'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Add / Edit Laptop */}
+      {showAddLaptopModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-3.5 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-semibold text-base text-slate-950">
+                {editingLaptopId ? 'Edit Laptop Details' : 'Add Laptop'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAddLaptopModal(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-md cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {addLaptopError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                {addLaptopError}
+              </div>
+            )}
+
+            <form onSubmit={handleAddLaptopSubmit} className="space-y-2.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Laptop Tag *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. LAP-001"
+                    value={newLaptopData.assetTag}
+                    onChange={(e) =>
+                      setNewLaptopData({ ...newLaptopData, assetTag: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Serial Number *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. SN-992140"
+                    value={newLaptopData.serialNumber}
+                    onChange={(e) =>
+                      setNewLaptopData({ ...newLaptopData, serialNumber: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Brand *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Lenovo, Dell, HP, Apple"
+                    value={newLaptopData.brand}
+                    onChange={(e) =>
+                      setNewLaptopData({ ...newLaptopData, brand: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Model *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. ThinkPad E14"
+                    value={newLaptopData.model}
+                    onChange={(e) =>
+                      setNewLaptopData({ ...newLaptopData, model: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Laptop Specs *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder='i5 12th Gen, 16GB RAM, 512GB SSD, 14" FHD'
+                  value={newLaptopData.specs}
+                  onChange={(e) =>
+                    setNewLaptopData({ ...newLaptopData, specs: e.target.value })
+                  }
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Condition</label>
+                  <select
+                    value={newLaptopData.condition}
+                    onChange={(e) =>
+                      setNewLaptopData({
+                        ...newLaptopData,
+                        condition: e.target.value as 'excellent' | 'good' | 'fair' | 'damaged',
+                      })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  >
+                    <option value="excellent">Excellent</option>
+                    <option value="good">Good</option>
+                    <option value="fair">Fair</option>
+                    <option value="damaged">Damaged</option>
+                  </select>
+                </div>
+
+                {editingLaptopId ? (
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Condition
-                    </label>
+                    <label className="block font-medium text-slate-700 mb-1">Status</label>
                     <select
-                      value={newLaptopData.condition}
+                      value={newLaptopData.status}
+                      disabled={newLaptopData.status === 'borrowed'}
                       onChange={(e) =>
                         setNewLaptopData({
                           ...newLaptopData,
-                          condition: e.target.value as 'excellent' | 'good' | 'fair' | 'damaged',
+                          status: e.target.value as
+                            | 'available'
+                            | 'borrowed'
+                            | 'under_maintenance'
+                            | 'decommissioned',
                         })
                       }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+                      className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none disabled:opacity-60"
                     >
-                      <option value="excellent">Excellent</option>
-                      <option value="good">Good</option>
-                      <option value="fair">Fair</option>
-                      <option value="damaged">Damaged</option>
+                      <option value="available">Available</option>
+                      {newLaptopData.status === 'borrowed' && (
+                        <option value="borrowed">Borrowed</option>
+                      )}
+                      <option value="under_maintenance">In Repair</option>
+                      <option value="decommissioned">Retired</option>
                     </select>
                   </div>
-
-                  {editingLaptopId ? (
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">
-                        Availability Status
-                      </label>
-                      <select
-                        value={newLaptopData.status}
-                        disabled={newLaptopData.status === 'borrowed'}
-                        onChange={(e) =>
-                          setNewLaptopData({
-                            ...newLaptopData,
-                            status: e.target.value as 'available' | 'borrowed' | 'under_maintenance' | 'decommissioned',
-                          })
-                        }
-                        className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none disabled:opacity-60"
-                      >
-                        <option value="available">Available</option>
-                        {newLaptopData.status === 'borrowed' && <option value="borrowed">Borrowed (Active Loan)</option>}
-                        <option value="under_maintenance">Under Maintenance</option>
-                        <option value="decommissioned">Decommissioned</option>
-                      </select>
-                    </div>
-                  ) : (
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">
-                        Shelf Storage Location
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Counter Desk Shelf A"
-                        value={newLaptopData.location}
-                        onChange={(e) =>
-                          setNewLaptopData({ ...newLaptopData, location: e.target.value })
-                        }
-                        className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {editingLaptopId && (
+                ) : (
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Shelf Storage Location
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Shelf Location
                     </label>
                     <input
                       type="text"
-                      placeholder="Counter Desk Shelf A"
+                      placeholder="Library Shelf A"
                       value={newLaptopData.location}
                       onChange={(e) =>
                         setNewLaptopData({ ...newLaptopData, location: e.target.value })
                       }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+                      className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
                     />
                   </div>
                 )}
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Included Accessories (comma separated)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Charger, Padded Sleeve"
-                      value={newLaptopData.accessories}
-                      onChange={(e) =>
-                        setNewLaptopData({ ...newLaptopData, accessories: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Notes (optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Battery health, stickers, etc."
-                      value={newLaptopData.notes}
-                      onChange={(e) =>
-                        setNewLaptopData({ ...newLaptopData, notes: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
+              {editingLaptopId && (
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Shelf Location</label>
+                  <input
+                    type="text"
+                    placeholder="Library Shelf A"
+                    value={newLaptopData.location}
+                    onChange={(e) =>
+                      setNewLaptopData({ ...newLaptopData, location: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
                 </div>
+              )}
 
-                <div className="pt-2.5 border-t border-slate-100 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddLaptopModal(false)}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={addLaptopSubmitting}
-                    className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] text-white font-semibold shadow-sm cursor-pointer disabled:opacity-50"
-                  >
-                    {addLaptopSubmitting
-                      ? 'Saving...'
-                      : editingLaptopId
-                      ? 'Save Changes'
-                      : 'Add Device'}
-                  </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Included Items (comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Charger, Padded Sleeve"
+                    value={newLaptopData.accessories}
+                    onChange={(e) =>
+                      setNewLaptopData({ ...newLaptopData, accessories: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
                 </div>
-              </form>
-            </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Notes (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Any remarks about this laptop"
+                    value={newLaptopData.notes}
+                    onChange={(e) =>
+                      setNewLaptopData({ ...newLaptopData, notes: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2.5 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddLaptopModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={addLaptopSubmitting}
+                  className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] text-white font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {addLaptopSubmitting
+                    ? 'Saving...'
+                    : editingLaptopId
+                    ? 'Save Changes'
+                    : 'Add Laptop'}
+                </button>
+              </div>
+            </form>
           </div>
-        )}
+        </div>
+      )}
     </>
   );
 }

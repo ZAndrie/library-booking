@@ -134,7 +134,7 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
             <div
               key={item.id}
               role="status"
-              className={`pointer-events-auto bg-white rounded-xl shadow-xl border px-3.5 py-3 flex items-start gap-3 animate-fadeIn ${style.container}`}
+              className={`pointer-events-auto bg-white rounded-lg shadow-lg border px-3.5 py-3 flex items-start gap-3 animate-fadeIn ${style.container}`}
             >
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${style.iconWrap}`}>
                 <Icon className="w-4 h-4" />

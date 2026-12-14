@@ -2,20 +2,17 @@
 
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@/frontend/components/ToastProvider';
+import { fetchClientUser, getStoredClientUser } from '@/lib/clientDataCache';
 import {
   Users,
-  ShieldCheck,
   Search,
   UserPlus,
   KeyRound,
   Trash2,
-  CheckCircle2,
   AlertCircle,
   Loader2,
-  Lock,
   UserX,
   UserCheck,
-  ShieldAlert,
   X,
   Eye,
   EyeOff,
@@ -34,10 +31,9 @@ interface StaffUser {
 export default function AdminUsersView() {
   const { toast } = useToast();
   const [users, setUsers] = useState<StaffUser[]>([]);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<any>(() => getStoredClientUser());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
 
@@ -66,20 +62,10 @@ export default function AdminUsersView() {
 
   useEffect(() => {
     fetchUsers();
-    fetchCurrentUser();
+    fetchClientUser()
+      .then((u) => u && setCurrentUser(u))
+      .catch(console.error);
   }, []);
-
-  const fetchCurrentUser = async () => {
-    try {
-      const res = await fetch('/api/auth/me');
-      if (res.ok) {
-        const data = await res.json();
-        setCurrentUser(data.user);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const fetchUsers = async () => {
     try {
@@ -88,7 +74,7 @@ export default function AdminUsersView() {
       const res = await fetch('/api/admin/users');
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to fetch staff directory');
+        throw new Error(data.error || 'Could not load staff list');
       }
       setUsers(data.users || []);
     } catch (err: any) {
@@ -96,12 +82,6 @@ export default function AdminUsersView() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const showNotification = (msg: string, title = 'Saved') => {
-    setSuccessMsg(msg);
-    toast.success(msg, title);
-    setTimeout(() => setSuccessMsg(''), 4000);
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -115,7 +95,7 @@ export default function AdminUsersView() {
         body: JSON.stringify(createForm),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create account');
+      if (!res.ok) throw new Error(data.error || 'Could not create account');
 
       setShowCreateModal(false);
       setCreateForm({
@@ -126,11 +106,14 @@ export default function AdminUsersView() {
         role: 'staff',
       });
       setShowCreatePassword(false);
-      showNotification(`Account created for ${data.user?.name || 'new staff member'}.`, 'Account Created');
+      toast.success(
+        `Account created for ${data.user?.name || 'new staff member'}.`,
+        'Account Created'
+      );
       fetchUsers();
     } catch (err: any) {
       setCreateError(err.message);
-      toast.error(err.message || 'Failed to create account');
+      toast.error(err.message || 'Could not create account');
     } finally {
       setCreateLoading(false);
     }
@@ -145,12 +128,12 @@ export default function AdminUsersView() {
         body: JSON.stringify({ role: newRole }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update user role');
-      showNotification('User role updated successfully.');
+      if (!res.ok) throw new Error(data.error || 'Could not update role');
+      toast.success('Role updated.', 'Account Updated');
       fetchUsers();
     } catch (err: any) {
       setError(err.message);
-      toast.error(err.message || 'Failed to update user role');
+      toast.error(err.message || 'Could not update role');
     }
   };
 
@@ -163,15 +146,15 @@ export default function AdminUsersView() {
         body: JSON.stringify({ isActive: !currentStatus }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update account status');
-      showNotification(
-        !currentStatus ? 'Account activated successfully.' : 'Account deactivated.',
+      if (!res.ok) throw new Error(data.error || 'Could not update status');
+      toast.success(
+        !currentStatus ? 'Account enabled.' : 'Account disabled.',
         'Account Updated'
       );
       fetchUsers();
     } catch (err: any) {
       setError(err.message);
-      toast.error(err.message || 'Failed to update account status');
+      toast.error(err.message || 'Could not update status');
     }
   };
 
@@ -187,14 +170,14 @@ export default function AdminUsersView() {
         body: JSON.stringify({ newPassword }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to reset password');
+      if (!res.ok) throw new Error(data.error || 'Could not reset password');
 
-      showNotification(`Password for ${resetTargetUser.name} reset successfully.`, 'Password Reset');
+      toast.success(`Password updated for ${resetTargetUser.name}.`, 'Password Reset');
       setResetTargetUser(null);
       setNewPassword('');
     } catch (err: any) {
       setResetError(err.message);
-      toast.error(err.message || 'Failed to reset password');
+      toast.error(err.message || 'Could not reset password');
     } finally {
       setResetLoading(false);
     }
@@ -209,14 +192,14 @@ export default function AdminUsersView() {
         method: 'DELETE',
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to delete user account');
+      if (!res.ok) throw new Error(data.error || 'Could not delete account');
 
-      showNotification(`Account for ${deleteTargetUser.name} deleted permanently.`, 'Account Deleted');
+      toast.success(`Removed account for ${deleteTargetUser.name}.`, 'Account Removed');
       setDeleteTargetUser(null);
       fetchUsers();
     } catch (err: any) {
       setError(err.message);
-      toast.error(err.message || 'Failed to delete account');
+      toast.error(err.message || 'Could not delete account');
     } finally {
       setDeleteLoading(false);
     }
@@ -224,7 +207,6 @@ export default function AdminUsersView() {
 
   const isSuperAdmin = currentUser?.role === 'super_admin';
 
-  // Filtered users
   const filteredUsers = users.filter((u) => {
     const matchesSearch =
       u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -242,19 +224,14 @@ export default function AdminUsersView() {
   return (
     <>
       <div className="space-y-6">
-        {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-100 text-[#8B1515] border border-red-200">
-                Staff Administration
-              </span>
-              <h1 className="font-serif font-bold text-2xl text-slate-900 tracking-tight">
-                Staff & Officer Accounts
-              </h1>
-            </div>
-            <p className="text-xs text-slate-500">
-              Manage library staff permissions, assign roles, reset credentials, and monitor account access.
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950">
+              Staff &amp; Admins
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Manage library staff logins, roles, and password resets.
             </p>
           </div>
 
@@ -264,72 +241,65 @@ export default function AdminUsersView() {
               setCreateError('');
               setShowCreateModal(true);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto"
           >
-            <UserPlus className="w-4 h-4" />
-            <span>Create Staff Account</span>
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Add Account</span>
           </button>
         </div>
 
-        {/* Success Alert */}
-        {successMsg && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-xs">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span className="font-semibold">{successMsg}</span>
-          </div>
-        )}
-
-        {/* Error Alert */}
         {error && (
-          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2 shadow-xs">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-            <span className="font-semibold">{error}</span>
+          <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-[#8B1515] shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
-        {/* Stat Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Accounts</div>
-            <div className="text-2xl font-bold font-serif text-slate-900 mt-1">{users.length}</div>
-            <div className="text-[11px] text-emerald-600 font-medium mt-0.5">{activeCount} Active</div>
+        {/* Summary Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="text-xs font-medium text-slate-500">Total Accounts</div>
+            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{users.length}</div>
+            <div className="text-[11px] text-emerald-700 mt-0.5 tabular-nums">{activeCount} active</div>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Super Admins</div>
-            <div className="text-2xl font-bold font-serif text-rose-800 mt-1">{totalSuperAdmins}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Full System Authority</div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="text-xs font-medium text-slate-500">Super Admins</div>
+            <div className="text-2xl font-bold text-[#8B1515] mt-1 tabular-nums">
+              {totalSuperAdmins}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Rules &amp; accounts</div>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Administrators</div>
-            <div className="text-2xl font-bold font-serif text-slate-900 mt-1">{totalAdmins}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Catalog & Override Controls</div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="text-xs font-medium text-slate-500">Admins</div>
+            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{totalAdmins}</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Both desks &amp; reports</div>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Desk Staff</div>
-            <div className="text-2xl font-bold font-serif text-slate-900 mt-1">{totalStaff}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Circulation & Reservations</div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="text-xs font-medium text-slate-500">Staff</div>
+            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{totalStaff}</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Counter shifts</div>
           </div>
         </div>
 
-        {/* Filter & Search Bar */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        {/* Search & Filter */}
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by name, employee ID, or email..."
+              placeholder="Search by name, ID, or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/20 focus:border-[#8B1515]"
+              className="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
             />
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <span className="text-xs font-semibold text-slate-500">Role:</span>
+            <span className="text-xs font-medium text-slate-500">Role:</span>
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none"
+              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
             >
               <option value="all">All Roles</option>
               <option value="super_admin">Super Admin</option>
@@ -339,45 +309,45 @@ export default function AdminUsersView() {
           </div>
         </div>
 
-        {/* Staff Table */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        {/* Accounts Table */}
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center text-xs text-slate-500">
-              <Loader2 className="w-6 h-6 animate-spin text-[#8B1515] mb-2" />
-              <span>Loading staff directory...</span>
+              <Loader2 className="w-5 h-5 animate-spin text-[#8B1515] mb-2" />
+              <span>Loading accounts...</span>
             </div>
           ) : filteredUsers.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-500">
-              <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-              <span>No staff accounts match your search filter.</span>
+              <Users className="w-7 h-7 text-slate-300 mx-auto mb-2" />
+              <span>No matching accounts found.</span>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+                <thead className="bg-slate-50 text-slate-500 font-semibold text-[11px] border-b border-slate-200">
                   <tr>
-                    <th className="py-3 px-4">Staff Officer</th>
-                    <th className="py-3 px-4">Employee ID</th>
-                    <th className="py-3 px-4">Access Role</th>
-                    <th className="py-3 px-4">Account Status</th>
-                    <th className="py-3 px-4 text-right">Administrative Actions</th>
+                    <th className="py-3 px-4">Name</th>
+                    <th className="py-3 px-4">ID Number</th>
+                    <th className="py-3 px-4">Role</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredUsers.map((u) => {
                     const isSelf = currentUser?.id === u._id;
                     return (
-                      <tr key={u._id} className="hover:bg-slate-50/80 transition-colors">
+                      <tr key={u._id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-[#8B1515] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                            <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-semibold text-xs shrink-0">
                               {u.name.slice(0, 2).toUpperCase()}
                             </div>
                             <div>
-                              <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                              <div className="font-semibold text-slate-900 flex items-center gap-1.5">
                                 <span>{u.name}</span>
                                 {isSelf && (
-                                  <span className="text-[9px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded">
+                                  <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
                                     You
                                   </span>
                                 )}
@@ -387,7 +357,7 @@ export default function AdminUsersView() {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono font-bold text-slate-700">
+                        <td className="py-3.5 px-4 font-mono font-medium text-slate-700">
                           {u.employeeId}
                         </td>
 
@@ -396,66 +366,62 @@ export default function AdminUsersView() {
                             <select
                               value={u.role}
                               onChange={(e) => handleRoleChange(u._id, e.target.value)}
-                              className={`px-2 py-1 rounded text-xs font-bold border transition-colors cursor-pointer ${
-                                u.role === 'super_admin'
-                                  ? 'bg-rose-50 border-rose-200 text-rose-800'
-                                  : u.role === 'admin'
-                                  ? 'bg-blue-50 border-blue-200 text-blue-800'
-                                  : 'bg-slate-100 border-slate-200 text-slate-700'
-                              }`}
+                              className="px-2.5 py-1 rounded-md text-xs font-medium bg-white border border-slate-300 text-slate-800 cursor-pointer focus:outline-none focus:border-[#8B1515]"
                             >
-                              <option value="staff">Staff Desk</option>
-                              <option value="admin">Administrator</option>
+                              <option value="staff">Staff</option>
+                              <option value="admin">Admin</option>
                               <option value="super_admin">Super Admin</option>
                             </select>
                           ) : (
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider ${
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${
                                 u.role === 'super_admin'
-                                  ? 'bg-rose-100 text-rose-800'
+                                  ? 'bg-rose-50 text-[#8B1515]'
                                   : u.role === 'admin'
-                                  ? 'bg-blue-100 text-blue-800'
+                                  ? 'bg-blue-50 text-blue-700'
                                   : 'bg-slate-100 text-slate-700'
                               }`}
                             >
-                              {u.role.replace('_', ' ')}
+                              {u.role === 'super_admin'
+                                ? 'Super Admin'
+                                : u.role === 'admin'
+                                ? 'Admin'
+                                : 'Staff'}
                             </span>
                           )}
                         </td>
 
                         <td className="py-3.5 px-4">
                           {u.isActive ? (
-                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[10px]">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                              Active Access
+                            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium text-xs">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              Active
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 font-bold text-[10px]">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                              Deactivated
+                            <span className="inline-flex items-center gap-1.5 text-slate-400 font-medium text-xs">
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                              Disabled
                             </span>
                           )}
                         </td>
 
                         <td className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            {/* Deactivate/Activate Toggle (Super Admin Only) */}
                             {isSuperAdmin && !isSelf && (
                               <button
                                 type="button"
                                 onClick={() => handleToggleActive(u._id, u.isActive)}
-                                title={u.isActive ? 'Deactivate staff login' : 'Activate staff login'}
-                                className={`p-1.5 rounded-lg border transition-colors ${
-                                  u.isActive
-                                    ? 'border-amber-200 text-amber-700 hover:bg-amber-50'
-                                    : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                                }`}
+                                title={u.isActive ? 'Disable login' : 'Enable login'}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
                               >
-                                {u.isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                                {u.isActive ? (
+                                  <UserX className="w-3.5 h-3.5" />
+                                ) : (
+                                  <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+                                )}
                               </button>
                             )}
 
-                            {/* Reset Password Button */}
                             <button
                               type="button"
                               onClick={() => {
@@ -463,19 +429,18 @@ export default function AdminUsersView() {
                                 setNewPassword('');
                                 setResetError('');
                               }}
-                              title="Reset Password"
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#8B1515] hover:bg-slate-50 transition-colors"
+                              title="Change Password"
+                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
                             >
                               <KeyRound className="w-3.5 h-3.5" />
                             </button>
 
-                            {/* Delete User Button (Super Admin Only) */}
                             {isSuperAdmin && !isSelf && (
                               <button
                                 type="button"
                                 onClick={() => setDeleteTargetUser(u)}
-                                title="Delete User Permanently"
-                                className="p-1.5 rounded-lg border border-red-200 text-rose-700 hover:bg-rose-50 transition-colors"
+                                title="Remove Account"
+                                className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -492,252 +457,239 @@ export default function AdminUsersView() {
         </div>
       </div>
 
-        {/* Modal 1: Reset Password */}
-        {resetTargetUser && (
-          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-red-100 text-[#8B1515] flex items-center justify-center font-bold">
-                  <KeyRound className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-serif font-bold text-lg text-slate-900">Reset Staff Password</h3>
-                  <p className="text-xs text-slate-500">
-                    Assign a new secure password for <strong>{resetTargetUser.name}</strong> ({resetTargetUser.employeeId})
-                  </p>
-                </div>
+      {/* Modal 1: Reset Password */}
+      {resetTargetUser && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="font-semibold text-base text-slate-950">Reset Password</h3>
+                <p className="text-xs text-slate-500">
+                  Set a new password for {resetTargetUser.name} ({resetTargetUser.employeeId})
+                </p>
               </div>
-
-              {resetError && (
-                <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
-                  {resetError}
-                </div>
-              )}
-
-              <form onSubmit={handlePasswordResetSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    New Temporary Password
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter at least 6 characters..."
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/20 focus:border-[#8B1515]"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setResetTargetUser(null)}
-                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={resetLoading}
-                    className="px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
-                  >
-                    {resetLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                    <span>Save Password</span>
-                  </button>
-                </div>
-              </form>
+              <button
+                type="button"
+                onClick={() => setResetTargetUser(null)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-md cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-          </div>
-        )}
 
-        {/* Modal 2: Delete User Confirmation */}
-        {deleteTargetUser && (
-          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-            <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center animate-in fade-in zoom-in-95">
-              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center mx-auto mb-3">
-                <ShieldAlert className="w-6 h-6" />
+            {resetError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                {resetError}
               </div>
-              <h3 className="font-serif font-bold text-lg text-slate-900">Delete Staff Account?</h3>
-              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                Are you sure you want to delete <strong>{deleteTargetUser.name}</strong> ({deleteTargetUser.employeeId})? This action cannot be undone.
-              </p>
+            )}
 
-              <div className="flex items-center justify-center gap-2 mt-5">
+            <form onSubmit={handlePasswordResetSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setDeleteTargetUser(null)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold"
+                  onClick={() => setResetTargetUser(null)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
-                  type="button"
-                  onClick={handleDeleteUser}
-                  disabled={deleteLoading}
-                  className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+                  type="submit"
+                  disabled={resetLoading}
+                  className="px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
                 >
-                  {deleteLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                  <span>Confirm Delete</span>
+                  {resetLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Save Password</span>
                 </button>
               </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 2: Remove Account */}
+      {deleteTargetUser && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+            <div>
+              <h3 className="font-semibold text-base text-slate-950">Remove Account?</h3>
+              <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                This will permanently remove <strong>{deleteTargetUser.name}</strong> (
+                {deleteTargetUser.employeeId}). This cannot be undone.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setDeleteTargetUser(null)}
+                className="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteUser}
+                disabled={deleteLoading}
+                className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                {deleteLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Remove</span>
+              </button>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Modal 3: Create Staff Account (Admin & Super Admin Only) */}
-        {showCreateModal && (
-          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-red-100 text-[#8B1515] flex items-center justify-center font-bold">
-                    <UserPlus className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-serif font-bold text-lg text-slate-900">Create Staff Account</h3>
-                    <p className="text-xs text-slate-500">
-                      Provision credentials for an authorized LIRC officer.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+      {/* Modal 3: Add Account */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <div>
+                <h3 className="font-semibold text-base text-slate-950">Add Staff Account</h3>
+                <p className="text-xs text-slate-500">
+                  Create a login account for a library staff member.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-md cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {createError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8B1515]" />
+                <span>{createError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={createForm.name}
+                  onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                  placeholder="e.g. Maria Santos"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                />
               </div>
 
-              {createError && (
-                <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8B1515]" />
-                  <span>{createError}</span>
-                </div>
-              )}
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Email Address *</label>
+                <input
+                  type="email"
+                  required
+                  value={createForm.email}
+                  onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                  placeholder="maria.santos@cjc.edu.ph"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                />
+              </div>
 
-              <form onSubmit={handleCreateUser} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Full Name
-                  </label>
+                  <label className="block font-medium text-slate-700 mb-1">Staff ID *</label>
                   <input
                     type="text"
                     required
-                    value={createForm.name}
-                    onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                    placeholder="e.g., Maria Santos"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/20 focus:border-[#8B1515]"
+                    value={createForm.employeeId}
+                    onChange={(e) =>
+                      setCreateForm({ ...createForm, employeeId: e.target.value })
+                    }
+                    placeholder="e.g. LIRC-002"
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Institutional Email
-                  </label>
+                  <label className="block font-medium text-slate-700 mb-1">Role *</label>
+                  <select
+                    value={createForm.role}
+                    onChange={(e) =>
+                      setCreateForm({
+                        ...createForm,
+                        role: e.target.value as 'staff' | 'admin' | 'super_admin',
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  >
+                    <option value="staff">Staff</option>
+                    {currentUser?.role === 'super_admin' && (
+                      <>
+                        <option value="admin">Admin</option>
+                        <option value="super_admin">Super Admin</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Password *</label>
+                <div className="relative">
                   <input
-                    type="email"
+                    type={showCreatePassword ? 'text' : 'password'}
                     required
-                    value={createForm.email}
-                    onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                    placeholder="e.g., maria.santos@cjc.edu.ph"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/20 focus:border-[#8B1515]"
+                    minLength={6}
+                    value={createForm.password}
+                    onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                    placeholder="At least 6 characters"
+                    className="w-full px-3 pr-9 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                   />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                      Employee / Staff ID
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={createForm.employeeId}
-                      onChange={(e) => setCreateForm({ ...createForm, employeeId: e.target.value })}
-                      placeholder="e.g., LIRC-2026-002"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-[#8B1515]/20 focus:border-[#8B1515]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                      Account Role
-                    </label>
-                    <select
-                      value={createForm.role}
-                      onChange={(e) =>
-                        setCreateForm({
-                          ...createForm,
-                          role: e.target.value as 'staff' | 'admin' | 'super_admin',
-                        })
-                      }
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-[#8B1515]/20 focus:border-[#8B1515]"
-                    >
-                      <option value="staff">Staff Desk</option>
-                      {currentUser?.role === 'super_admin' && (
-                        <>
-                          <option value="admin">Library Admin</option>
-                          <option value="super_admin">Super Admin</option>
-                        </>
-                      )}
-                    </select>
-                  </div>
-                </div>
-
-                {currentUser?.role !== 'super_admin' && (
-                  <p className="text-[11px] text-slate-500">
-                    Note: Only Super Administrators can provision Admin or Super Admin accounts.
-                  </p>
-                )}
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Initial Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showCreatePassword ? 'text' : 'password'}
-                      required
-                      minLength={6}
-                      value={createForm.password}
-                      onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
-                      placeholder="Minimum 6 characters..."
-                      className="w-full px-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/20 focus:border-[#8B1515]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCreatePassword(!showCreatePassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
-                    >
-                      {showCreatePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setShowCreateModal(false)}
-                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold"
+                    onClick={() => setShowCreatePassword(!showCreatePassword)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={createLoading}
-                    className="px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer"
-                  >
-                    {createLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
-                    <span>Create Account</span>
+                    {showCreatePassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
-              </form>
-            </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createLoading}
+                  className="px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                >
+                  {createLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Create Account</span>
+                </button>
+              </div>
+            </form>
           </div>
-        )}
+        </div>
+      )}
     </>
   );
 }

@@ -72,28 +72,27 @@ export function getRoomBookingDisplayState(
       if (nowMs >= start && nowMs <= end) {
         return {
           kind: 'active_session',
-          label: 'Active Session',
-          badgeClass:
-            'bg-emerald-100 text-emerald-800 border border-emerald-300 animate-pulse',
+          label: 'In Session',
+          badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
         };
       }
       if (nowMs < start) {
         return {
           kind: 'reserved',
           label: 'Reserved',
-          badgeClass: 'bg-amber-100 text-amber-800 border border-amber-300',
+          badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200/80',
         };
       }
       return {
         kind: 'pending_checkout',
-        label: 'Pending Check-out',
-        badgeClass: 'bg-orange-100 text-orange-800 border border-orange-300',
+        label: 'Time Ended',
+        badgeClass: 'bg-orange-50 text-orange-800 border border-orange-200/80',
       };
     }
     return {
       kind: 'reserved',
       label: 'Reserved',
-      badgeClass: 'bg-amber-100 text-amber-800 border border-amber-300',
+      badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200/80',
     };
   }
 
@@ -101,7 +100,7 @@ export function getRoomBookingDisplayState(
     return {
       kind: 'completed',
       label: 'Completed',
-      badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200',
+      badgeClass: 'bg-slate-100 text-slate-600 border border-slate-200/80',
     };
   }
 
@@ -109,13 +108,13 @@ export function getRoomBookingDisplayState(
     return {
       kind: 'no_show',
       label: 'No Show',
-      badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200',
+      badgeClass: 'bg-rose-50 text-rose-700 border border-rose-200/80',
     };
   }
 
   return {
     kind: 'cancelled',
     label: 'Cancelled',
-    badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200',
+    badgeClass: 'bg-slate-100 text-slate-500 border border-slate-200/80',
   };
 }

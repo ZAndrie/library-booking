@@ -15,21 +15,10 @@ import { useToast } from '@/frontend/components/ToastProvider';
 import {
   LayoutDashboard,
   DoorOpen,
-  CalendarPlus,
-  CalendarDays,
-  Clock,
-  BookOpen,
-  BarChart3,
-  TrendingUp,
   Laptop,
-  MonitorCheck,
-  AlertTriangle,
-  HardDrive,
   LogOut,
   Menu,
   X,
-  User,
-  ShieldCheck,
   Users,
   FileText,
   Sliders,
@@ -64,9 +53,11 @@ export default function AppShell({ children }: AppShellProps) {
   const [overdueLaptopsCount, setOverdueLaptopsCount] = useState(0);
   const alertedEventKeysRef = useRef<Set<string>>(new Set());
 
-  const isRoomsPortal = pathname.startsWith('/rooms');
-  const isLaptopsPortal = pathname.startsWith('/laptops');
-  const isAdminPortal = pathname.startsWith('/admin');
+  const [isRoomsPortal, isLaptopsPortal, isAdminPortal] = [
+    pathname.startsWith('/rooms'),
+    pathname.startsWith('/laptops'),
+    pathname.startsWith('/admin'),
+  ];
   const isDashboard = pathname.startsWith('/dashboard');
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
@@ -290,7 +281,7 @@ export default function AppShell({ children }: AppShellProps) {
       const assignedPortal = user?.portal || (isLaptopsPortal ? 'laptops' : 'rooms');
       return [
         {
-          label: 'SERVICE DESK',
+          label: 'Desk',
           items: [
             assignedPortal === 'laptops'
               ? { label: 'Laptop Borrowing', href: '/laptops', icon: Laptop }
@@ -298,9 +289,9 @@ export default function AppShell({ children }: AppShellProps) {
           ],
         },
         {
-          label: 'ACCOUNT',
+          label: 'Account',
           items: [
-            { label: 'Logout', href: '#logout', icon: LogOut, onClick: handleLogout },
+            { label: 'Sign Out', href: '#logout', icon: LogOut, onClick: handleLogout },
           ],
         },
       ];
@@ -308,32 +299,32 @@ export default function AppShell({ children }: AppShellProps) {
 
     const sections: NavSection[] = [
       {
-        label: 'OPERATIONS',
+        label: 'Overview',
         items: [
-          { label: 'Operations Dashboard', href: '/dashboard', icon: LayoutDashboard },
+          { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
         ],
       },
       {
-        label: 'SERVICE DESKS',
+        label: 'Desks',
         items: [
           { label: 'Discussion Rooms', href: '/rooms', icon: DoorOpen },
           { label: 'Laptop Borrowing', href: '/laptops', icon: Laptop },
         ],
       },
       {
-        label: 'ADMINISTRATION',
+        label: 'Management',
         items: [
-          { label: 'Staff Accounts', href: '/admin/users', icon: Users },
-          { label: 'Audit Logs & Reports', href: '/admin/audit', icon: FileText },
+          { label: 'Staff & Admins', href: '/admin/users', icon: Users },
+          { label: 'Activity History', href: '/admin/audit', icon: FileText },
           ...(isSuperAdmin
-            ? [{ label: 'System Policies', href: '/admin/settings', icon: Sliders }]
+            ? [{ label: 'Library Rules', href: '/admin/settings', icon: Sliders }]
             : []),
         ],
       },
       {
-        label: 'ACCOUNT',
+        label: 'Account',
         items: [
-          { label: 'Logout', href: '#logout', icon: LogOut, onClick: handleLogout },
+          { label: 'Sign Out', href: '#logout', icon: LogOut, onClick: handleLogout },
         ],
       },
     ];
@@ -342,73 +333,94 @@ export default function AppShell({ children }: AppShellProps) {
   };
 
   const navSections = getNavSections();
+  const roleLabel =
+    user?.role === 'super_admin'
+      ? 'Super Admin'
+      : user?.role === 'admin'
+      ? 'Admin'
+      : 'Staff';
+
+  const headerContextTitle = isRoomsPortal
+    ? 'Discussion Rooms'
+    : isLaptopsPortal
+    ? 'Laptop Borrowing'
+    : pathname.startsWith('/admin/users')
+    ? 'Staff & Admins'
+    : pathname.startsWith('/admin/audit')
+    ? 'Activity History'
+    : pathname.startsWith('/admin/settings')
+    ? 'Library Rules'
+    : 'Library Overview';
+
+  const headerContextSubtitle = isRoomsPortal
+    ? '2nd Floor, Norbert Building'
+    : isLaptopsPortal
+    ? 'Library Circulation Counter'
+    : isAdminPortal
+    ? 'Accounts, activity logs, and library settings'
+    : 'Cor Jesu College Learning Information and Resource Center';
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col md:flex-row font-sans">
-      {/* Mobile Top Header */}
-      <div className="md:hidden bg-[#8B1515] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-50 shadow-md">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white p-1 border border-red-400/40 flex items-center justify-center shrink-0 shadow-sm">
+    <div className="min-h-screen bg-[#F7F7F8] text-slate-900 flex flex-col md:flex-row font-sans">
+      {/* Mobile Top Bar */}
+      <div className="md:hidden bg-[#7A1212] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-50 border-b border-white/10">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-white p-0.5 flex items-center justify-center shrink-0">
             <img
               src="/cjc-logo.png"
-              alt="Cor Jesu College Logo"
-              width={40}
-              height={40}
+              alt="Cor Jesu College"
+              width={32}
+              height={32}
               className="w-full h-full object-contain"
             />
           </div>
           <div>
-            <div className="font-serif font-bold text-sm tracking-wide leading-tight">Cor Jesu College</div>
-            <div className="text-[10px] uppercase tracking-wider text-rose-200 font-medium">Library Booking System</div>
+            <div className="font-semibold text-sm leading-tight">Cor Jesu College</div>
+            <div className="text-[11px] text-rose-100/80">{headerContextTitle}</div>
           </div>
         </div>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-1.5 rounded-lg bg-red-900/60 text-white hover:bg-red-900"
+          aria-label="Toggle menu"
+          className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20"
         >
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
 
-      {/* Crimson Left Sidebar with zero overflow / no gray scrollbar */}
+      {/* Left Sidebar */}
       <aside
-        className={`fixed md:sticky top-0 left-0 h-screen w-64 bg-[#8B1515] text-white flex flex-col justify-between z-40 shadow-xl transition-transform duration-300 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+        className={`fixed md:sticky top-0 left-0 h-screen w-60 bg-[#7A1212] text-white flex flex-col justify-between z-40 transition-transform duration-200 border-r border-black/10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        <div className="flex-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden py-5 px-4 space-y-6">
-          {/* Brand Emblem */}
-          <div className="flex items-center gap-3 px-2 pb-4 border-b border-red-700/60">
-            <div className="w-11 h-11 rounded-xl bg-white p-1 border border-red-400/30 flex items-center justify-center shadow-md shrink-0">
+        <div className="flex-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden py-4 px-3 space-y-5">
+          {/* School Brand */}
+          <div className="flex items-center gap-2.5 px-2 pb-3.5 border-b border-white/15">
+            <div className="w-9 h-9 rounded-lg bg-white p-0.5 flex items-center justify-center shrink-0">
               <img
                 src="/cjc-logo.png"
-                alt="Cor Jesu College Logo"
-                width={44}
-                height={44}
+                alt="Cor Jesu College"
+                width={36}
+                height={36}
                 className="w-full h-full object-contain"
               />
             </div>
-            <div>
-              <h1 className="font-serif font-bold text-sm leading-tight tracking-wide text-white">
+            <div className="min-w-0">
+              <div className="font-semibold text-sm leading-tight text-white truncate">
                 Cor Jesu College
-              </h1>
-              <p className="text-[10px] uppercase tracking-wider text-rose-200/90 font-medium">
-                {isRoomsPortal
-                  ? 'Discussion Rooms Desk'
-                  : isLaptopsPortal
-                  ? 'Laptop Services Desk'
-                  : isAdminPortal
-                  ? 'Administration Console'
-                  : 'Operations Command'}
-              </p>
+              </div>
+              <div className="text-[11px] text-rose-100/75 truncate">
+                Library Desk
+              </div>
             </div>
           </div>
 
-          {/* Navigation Sections */}
-          <nav className="space-y-5">
+          {/* Navigation */}
+          <nav className="space-y-4">
             {navSections.map((section) => (
               <div key={section.label} className="space-y-1">
-                <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-rose-200/70 mb-1">
+                <div className="px-2.5 text-[11px] font-medium text-rose-100/60">
                   {section.label}
                 </div>
                 <div className="space-y-0.5">
@@ -437,10 +449,10 @@ export default function AppShell({ children }: AppShellProps) {
                             setMobileMenuOpen(false);
                             item.onClick?.();
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm text-rose-100/80 hover:bg-red-900/50 hover:text-white transition-colors group border-l-4 border-transparent text-left cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-rose-100/85 hover:bg-white/10 hover:text-white transition-colors text-left cursor-pointer"
                         >
-                          <Icon className="w-4 h-4 text-rose-300 group-hover:text-white transition-colors" />
-                          <span className="font-medium">{item.label}</span>
+                          <Icon className="w-4 h-4 text-rose-200/80 shrink-0" />
+                          <span>{item.label}</span>
                         </button>
                       );
                     }
@@ -451,25 +463,20 @@ export default function AppShell({ children }: AppShellProps) {
                         href={item.href}
                         prefetch={true}
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors border-l-4 group ${
+                        className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-colors ${
                           isCurrent
-                            ? 'bg-red-950/70 text-white font-semibold shadow-xs border-rose-300'
-                            : 'border-transparent text-rose-100/80 hover:bg-red-900/50 hover:text-white'
+                            ? 'bg-white/15 text-white font-semibold'
+                            : 'text-rose-100/85 font-medium hover:bg-white/10 hover:text-white'
                         }`}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2.5">
                           <Icon
-                            className={`w-4 h-4 transition-colors ${
-                              isCurrent ? 'text-white' : 'text-rose-300 group-hover:text-white'
+                            className={`w-4 h-4 shrink-0 ${
+                              isCurrent ? 'text-white' : 'text-rose-200/80'
                             }`}
                           />
                           <span>{item.label}</span>
                         </div>
-                        {item.badge && (
-                          <span className="text-[10px] bg-red-950/70 text-rose-200 px-1.5 py-0.5 rounded-full font-bold">
-                            {item.badge}
-                          </span>
-                        )}
                       </Link>
                     );
                   })}
@@ -479,29 +486,25 @@ export default function AppShell({ children }: AppShellProps) {
           </nav>
         </div>
 
-        {/* User Card at Bottom */}
-        <div className="p-4 border-t border-red-700/60 bg-red-950/40">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-red-800 border border-red-500/40 flex items-center justify-center font-bold text-xs text-white">
-                {user ? user.name.slice(0, 2).toUpperCase() : 'LA'}
+        {/* User Footer */}
+        <div className="p-3 border-t border-white/15 bg-black/15">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-semibold text-xs text-white shrink-0">
+                {user ? user.name.slice(0, 2).toUpperCase() : 'CJ'}
               </div>
-              <div className="overflow-hidden">
+              <div className="min-w-0">
                 <div className="text-xs font-semibold text-white truncate">
-                  {user?.name || 'Library Admin'}
+                  {user?.name || 'Library Staff'}
                 </div>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[9px] uppercase tracking-wider font-bold bg-red-900/90 text-rose-200 px-1.5 py-0.2 rounded border border-red-600/40">
-                    {user?.role ? user.role.replace('_', ' ') : 'ADMIN'}
-                  </span>
-                </div>
+                <div className="text-[11px] text-rose-100/75 truncate">{roleLabel}</div>
               </div>
             </div>
 
             <button
               onClick={handleLogout}
-              title="Logout"
-              className="p-1.5 text-rose-300 hover:text-white hover:bg-red-900/60 rounded-md transition-colors"
+              title="Sign Out"
+              className="p-1.5 text-rose-100/80 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -511,53 +514,26 @@ export default function AppShell({ children }: AppShellProps) {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        {/* Desktop Top Header Bar */}
-        <header className="hidden md:flex items-center justify-between px-6 lg:px-8 py-3.5 bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 shadow-xs p-1 flex items-center justify-center shrink-0">
-              <img
-                src="/cjc-logo.png"
-                alt="Cor Jesu College Logo"
-                width={44}
-                height={44}
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div>
-              <div className="font-serif font-bold text-base text-[#8B1515] tracking-tight leading-tight flex items-center gap-2">
-                COR JESU COLLEGE
-                <span className="text-[10px] font-sans font-bold bg-red-100 text-[#8B1515] px-2 py-0.5 rounded-full uppercase tracking-wider">
-                  {isRoomsPortal
-                    ? 'Discussion Rooms Portal'
-                    : isLaptopsPortal
-                    ? 'Laptop Services Desk'
-                    : isAdminPortal
-                    ? 'Administration Console'
-                    : 'Operations Command'}
-                </span>
-              </div>
-              <div className="text-[11px] text-slate-500 font-medium">
-                {isRoomsPortal
-                  ? 'Discussion Space Management • Norbert Building 2nd Floor'
-                  : isLaptopsPortal
-                  ? 'Laptop Hardware Circulation & Lending Desk • Shelf A'
-                  : isAdminPortal
-                  ? 'Staff Management, Activity Audit Logs & System Policy Configuration'
-                  : 'Library Booking System • Consolidated Administrative Dashboard'}
-              </div>
-            </div>
+        {/* Desktop Top Header */}
+        <header className="hidden md:flex items-center justify-between px-6 lg:px-8 h-14 bg-white border-b border-slate-200/90 sticky top-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-sm font-semibold text-slate-900 truncate">
+              {headerContextTitle}
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="text-xs text-slate-500 truncate">{headerContextSubtitle}</span>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3.5">
+          <div className="flex items-center gap-3 shrink-0">
             {expiredRoomsCount > 0 && (
               <Link
                 href="/rooms"
                 title="View room sessions past allotted time"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 hover:bg-orange-200 border border-orange-300 text-[11px] font-bold text-orange-900 animate-pulse transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-medium text-orange-800 transition-colors"
               >
-                <AlertTriangle className="w-3.5 h-3.5 text-orange-700 shrink-0" />
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
                 <span>
-                  {expiredRoomsCount} Room{expiredRoomsCount > 1 ? 's' : ''} Time Ended
+                  {expiredRoomsCount} {expiredRoomsCount === 1 ? 'room' : 'rooms'} time ended
                 </span>
               </Link>
             )}
@@ -566,46 +542,48 @@ export default function AppShell({ children }: AppShellProps) {
               <Link
                 href="/laptops?tab=overdue"
                 title="View overdue laptop loans"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 border border-rose-300 text-[11px] font-bold text-rose-900 animate-pulse transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-medium text-[#8B1515] transition-colors"
               >
-                <AlertTriangle className="w-3.5 h-3.5 text-[#8B1515] shrink-0" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8B1515]" />
                 <span>
-                  {overdueLaptopsCount} Laptop{overdueLaptopsCount > 1 ? 's' : ''} Overdue
+                  {overdueLaptopsCount} {overdueLaptopsCount === 1 ? 'laptop' : 'laptops'} overdue
                 </span>
               </Link>
             )}
 
             {isStaff && user?.portal && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 border border-red-200 text-[11px] font-bold text-[#8B1515]">
-                Shift: {user.portal === 'rooms' ? 'Discussion Rooms' : 'Laptop Borrowing'}
+              <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 border border-slate-200/80">
+                {user.portal === 'rooms' ? 'Discussion Rooms Shift' : 'Laptop Borrowing Shift'}
               </span>
             )}
 
-            <div className="text-right">
-              <div className="text-xs font-bold text-slate-800">{user?.name || 'Library Staff'}</div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-[#8B1515]">
-                {user?.role ? user.role.replace('_', ' ') : 'STAFF DESK'}
+            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+              <div className="text-right">
+                <div className="text-xs font-semibold text-slate-900 leading-tight">
+                  {user?.name || 'Library Staff'}
+                </div>
+                <div className="text-[11px] text-slate-500 leading-tight">{roleLabel}</div>
               </div>
-            </div>
-            <div className="w-9 h-9 rounded-full bg-[#8B1515] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-              {user ? user.name.slice(0, 2).toUpperCase() : 'CJ'}
+              <div className="w-8 h-8 rounded-full bg-[#8B1515] text-white flex items-center justify-center font-semibold text-xs">
+                {user ? user.name.slice(0, 2).toUpperCase() : 'CJ'}
+              </div>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
           {isUnauthorizedStaffRoute ? (
             <div className="py-16 text-center text-xs text-slate-500">
-              Redirecting to your assigned service desk...
+              Taking you to your desk...
             </div>
           ) : (
             children
           )}
         </main>
 
-        <footer className="py-4 px-6 border-t border-slate-200 bg-white text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
-          <span>Library Booking System • Discussion Rooms & Laptop Borrowing Services</span>
-          <span className="text-[11px] text-slate-400">Node.js + MongoDB + Next.js</span>
+        <footer className="py-3.5 px-6 lg:px-8 border-t border-slate-200/80 bg-white text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
+          <span>Cor Jesu College • Learning Information and Resource Center</span>
+          <span>Digos City, Davao del Sur</span>
         </footer>
       </div>
 

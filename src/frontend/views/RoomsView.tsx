@@ -26,10 +26,8 @@ import {
   Users,
   AlertCircle,
   CheckCircle,
-  PlusCircle,
   Settings2,
   Trash2,
-  CalendarPlus,
   Edit2,
   X,
 } from 'lucide-react';
@@ -77,6 +75,35 @@ export default function RoomsView() {
     return () => clearInterval(ticker);
   }, []);
 
+  // Filters
+  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString());
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [roomFilter, setRoomFilter] = useState<string>('all');
+
+  // Booking Modal
+  const [showBookingModal, setShowBookingModal] = useState(false);
+  const [bookingFormData, setBookingFormData] = useState<RoomBookingFormState>(() =>
+    createDynamicBookingState()
+  );
+  const [bookingError, setBookingError] = useState('');
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
+
+  // Room Add/Edit Modal
+  const [showRoomModal, setShowRoomModal] = useState(false);
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
+  const [roomFormData, setRoomFormData] = useState({
+    name: '',
+    roomNumber: '',
+    capacity: '',
+    facilities: '',
+    location: '',
+    notes: '',
+  });
+  const [roomError, setRoomError] = useState('');
+  const [roomSubmitting, setRoomSubmitting] = useState(false);
+
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
   useEffect(() => {
     fetchClientUser()
       .then((u) => u && setCurrentUser(u))
@@ -87,11 +114,16 @@ export default function RoomsView() {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
       const actionParam = params.get('action');
+      const roomIdParam = params.get('roomId');
 
       if (tabParam === 'rooms') {
         setActiveTab('rooms');
       } else if (tabParam === 'schedule') {
         setActiveTab('schedule');
+      }
+
+      if (roomIdParam) {
+        setRoomFilter(roomIdParam);
       }
 
       if (actionParam === 'new') {
@@ -111,19 +143,6 @@ export default function RoomsView() {
       .catch(console.error);
   }, []);
 
-  // Filters
-  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString());
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [roomFilter, setRoomFilter] = useState<string>('all');
-
-  // Booking Modal
-  const [showBookingModal, setShowBookingModal] = useState(false);
-  const [bookingFormData, setBookingFormData] = useState<RoomBookingFormState>(() =>
-    createDynamicBookingState()
-  );
-  const [bookingError, setBookingError] = useState('');
-  const [bookingSubmitting, setBookingSubmitting] = useState(false);
-
   const openNewBookingModal = (prefillRoomId = '', prefillDate?: string) => {
     setBookingError('');
     setBookingFormData({
@@ -132,20 +151,6 @@ export default function RoomsView() {
     });
     setShowBookingModal(true);
   };
-
-  // Room Creation / Edit Modal
-  const [showRoomModal, setShowRoomModal] = useState(false);
-  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
-  const [roomFormData, setRoomFormData] = useState({
-    name: '',
-    roomNumber: '',
-    capacity: '',
-    facilities: '',
-    location: '',
-    notes: '',
-  });
-  const [roomError, setRoomError] = useState('');
-  const [roomSubmitting, setRoomSubmitting] = useState(false);
 
   const openAddRoomModal = () => {
     setEditingRoomId(null);
@@ -174,8 +179,6 @@ export default function RoomsView() {
     });
     setShowRoomModal(true);
   };
-
-  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   const fetchRooms = async () => {
     try {
@@ -246,7 +249,7 @@ export default function RoomsView() {
 
     const parsedUsers = Number(bookingFormData.attendeesCount);
     if (!bookingFormData.attendeesCount.trim() || isNaN(parsedUsers) || parsedUsers < 1) {
-      setBookingError('Please enter a valid No. of Users.');
+      setBookingError('Please enter a valid number of students.');
       return;
     }
 
@@ -277,22 +280,22 @@ export default function RoomsView() {
       const data = await res.json();
 
       if (!res.ok) {
-        const msg = data.error || 'Failed to create booking reservation.';
+        const msg = data.error || 'Could not save booking.';
         setBookingError(msg);
-        toast.error(msg, 'Reservation Failed');
+        toast.error(msg, 'Booking Failed');
       } else {
         toast.success(
-          `Reserved for ${bookingFormData.borrowerName} (${bookingFormData.startTime} – ${bookingFormData.endTime}).`,
-          'Reservation Created'
+          `Booked for ${bookingFormData.borrowerName} (${bookingFormData.startTime} – ${bookingFormData.endTime}).`,
+          'Booking Saved'
         );
         setShowBookingModal(false);
-        setBookingFormData(createDynamicBookingState());
+        setBookingFormData(createDynamicBookingState('', policies.maxSlotDurationHours));
         fetchBookings();
       }
     } catch (err: any) {
-      const msg = err.message || 'Error occurred while saving reservation.';
+      const msg = err.message || 'Could not save booking.';
       setBookingError(msg);
-      toast.error(msg, 'Reservation Failed');
+      toast.error(msg, 'Booking Failed');
     } finally {
       setBookingSubmitting(false);
     }
@@ -312,7 +315,10 @@ export default function RoomsView() {
 
     try {
       const facArray = roomFormData.facilities
-        ? roomFormData.facilities.split(',').map((f) => f.trim()).filter(Boolean)
+        ? roomFormData.facilities
+            .split(',')
+            .map((f) => f.trim())
+            .filter(Boolean)
         : [];
 
       const endpoint = editingRoomId ? `/api/rooms/${editingRoomId}` : '/api/rooms';
@@ -330,13 +336,15 @@ export default function RoomsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        const msg = data.error || `Failed to ${editingRoomId ? 'update' : 'add'} room.`;
+        const msg = data.error || `Could not ${editingRoomId ? 'update' : 'add'} room.`;
         setRoomError(msg);
-        toast.error(msg, editingRoomId ? 'Update Failed' : 'Creation Failed');
+        toast.error(msg, editingRoomId ? 'Update Failed' : 'Could Not Add Room');
       } else {
         toast.success(
-          `${roomFormData.name} (${roomFormData.roomNumber.toUpperCase()}) ${editingRoomId ? 'changes saved' : 'created'}.`,
-          editingRoomId ? 'Room Updated' : 'Room Created'
+          `${roomFormData.name} (${roomFormData.roomNumber.toUpperCase()}) ${
+            editingRoomId ? 'saved' : 'added'
+          }.`,
+          editingRoomId ? 'Room Updated' : 'Room Added'
         );
         setShowRoomModal(false);
         setEditingRoomId(null);
@@ -351,7 +359,8 @@ export default function RoomsView() {
         fetchRooms();
       }
     } catch (err: any) {
-      const msg = err.message || `Error occurred while ${editingRoomId ? 'updating' : 'creating'} room.`;
+      const msg =
+        err.message || `Error while ${editingRoomId ? 'updating' : 'adding'} room.`;
       setRoomError(msg);
       toast.error(msg);
     } finally {
@@ -373,20 +382,20 @@ export default function RoomsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || 'Failed to update booking');
+        toast.error(data.error || 'Could not update booking');
       } else {
         toast.success(
           newStatus === 'completed'
-            ? 'Room checked out and marked completed.'
+            ? 'Room checked out and marked finished.'
             : newStatus === 'cancelled'
-            ? 'Reservation cancelled.'
+            ? 'Booking cancelled.'
             : 'Booking marked as no-show.',
-          newStatus === 'completed' ? 'Session Completed' : 'Booking Updated'
+          newStatus === 'completed' ? 'Checked Out' : 'Booking Updated'
         );
         fetchBookings();
       }
     } catch (err: any) {
-      toast.error(err.message || 'Failed to update booking');
+      toast.error(err.message || 'Could not update booking');
     } finally {
       setActionLoadingId(null);
     }
@@ -403,13 +412,13 @@ export default function RoomsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || 'Failed to extend session', 'Extension Blocked');
+        toast.error(data.error || 'Could not extend time', 'Time Limit Reached');
       } else {
-        toast.success(`Session extended by +${extensionMinutes} minutes.`, 'Session Extended');
+        toast.success(`Added +${extensionMinutes} minutes to this session.`, 'Time Extended');
         fetchBookings();
       }
     } catch (err: any) {
-      toast.error(err.message || 'Failed to extend session');
+      toast.error(err.message || 'Could not extend time');
     } finally {
       setActionLoadingId(null);
     }
@@ -428,18 +437,21 @@ export default function RoomsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || 'Failed to update room');
+        toast.error(data.error || 'Could not update room');
       } else {
-        toast.success(`Room status set to ${newStatus}.`, 'Room Status Saved');
+        toast.success(
+          newStatus === 'available' ? 'Room marked as available.' : 'Room marked under maintenance.',
+          'Room Updated'
+        );
         fetchRooms();
       }
     } catch (err: any) {
-      toast.error(err.message || 'Failed to update room');
+      toast.error(err.message || 'Could not update room');
     }
   };
 
   const handleDeleteRoom = async (roomId: string) => {
-    if (!confirm('Are you sure you want to remove this discussion room?')) return;
+    if (!confirm('Remove this discussion room permanently?')) return;
 
     try {
       const res = await fetch(`/api/rooms/${roomId}`, {
@@ -448,108 +460,109 @@ export default function RoomsView() {
 
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || 'Failed to delete room');
+        toast.error(data.error || 'Could not remove room');
       } else {
-        toast.success('Discussion room permanently removed.', 'Room Deleted');
+        toast.success('Discussion room removed.', 'Room Removed');
         fetchRooms();
       }
     } catch (err: any) {
-      toast.error(err.message || 'Failed to delete room');
+      toast.error(err.message || 'Could not remove room');
     }
   };
+
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
 
   return (
     <>
       <div className="space-y-6">
-        {/* Header with Crimson Serif Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-100 text-[#8B1515] border border-red-200">
-                Library Booking System
-              </span>
-              <h1 className="font-serif font-bold text-2xl text-[#8B1515] tracking-tight">
-                Discussion Room Booking
-              </h1>
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950">
+              Discussion Rooms
+            </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Staff console for room schedules, reservations, collision detection, and facilities maintenance.
+              Manage room bookings, check-outs, and room details.
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => openNewBookingModal()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              New Room Reservation
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Booking</span>
             </button>
-            {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') && (
+            {isAdmin && (
               <button
+                type="button"
                 onClick={openAddRoomModal}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-all shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
-                <PlusCircle className="w-4 h-4 text-slate-500" />
-                Add Room
+                <Plus className="w-3.5 h-3.5 text-slate-600" />
+                <span>Add Room</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* View Switcher Tabs */}
-        <div className="flex border-b border-slate-200 gap-4">
+        {/* Tabs */}
+        <div className="flex border-b border-slate-200 gap-6">
           <button
+            type="button"
             onClick={() => setActiveTab('schedule')}
-            className={`pb-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === 'schedule'
-                ? 'border-[#8B1515] text-[#8B1515]'
+                ? 'border-[#8B1515] text-slate-950'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Calendar className="w-4 h-4" />
-            Desk Schedule & Reservations
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Bookings &amp; Schedule</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('rooms')}
-            className={`pb-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === 'rooms'
-                ? 'border-[#8B1515] text-[#8B1515]'
+                ? 'border-[#8B1515] text-slate-950'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Settings2 className="w-4 h-4" />
-            Room Facilities & Capacity ({rooms.length})
+            <Settings2 className="w-3.5 h-3.5" />
+            <span>Rooms ({rooms.length})</span>
           </button>
         </div>
 
-        {/* TAB 1: SCHEDULE & RESERVATIONS */}
+        {/* Tab 1: Bookings */}
         {activeTab === 'schedule' && (
           <div className="space-y-4">
-            {/* Filter Bar */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center gap-3">
+            {/* Filters */}
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-end gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Reservation Date
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Date
                 </label>
                 <input
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B1515]"
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Filter Room
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Room
                 </label>
                 <select
                   value={roomFilter}
                   onChange={(e) => setRoomFilter(e.target.value)}
-                  className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B1515]"
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                 >
-                  <option value="all">All Discussion Rooms</option>
+                  <option value="all">All Rooms</option>
                   {rooms.map((r) => (
                     <option key={r._id} value={r._id}>
                       {r.name} ({r.roomNumber})
@@ -559,43 +572,43 @@ export default function RoomsView() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
                   Status
                 </label>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B1515]"
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                 >
                   <option value="all">All Statuses</option>
-                  <option value="active">Active & Reserved</option>
+                  <option value="active">Active &amp; Reserved</option>
                   <option value="completed">Completed</option>
                   <option value="cancelled">Cancelled</option>
                   <option value="no_show">No Show</option>
                 </select>
               </div>
 
-              <div className="ml-auto self-end text-xs text-slate-500 font-medium">
-                Found <strong className="text-slate-800">{bookings.length}</strong> reservations
+              <div className="ml-auto text-xs text-slate-500 pb-1 tabular-nums">
+                {loading
+                  ? 'Loading...'
+                  : `${bookings.length} ${bookings.length === 1 ? 'booking' : 'bookings'}`}
               </div>
             </div>
 
-            {/* Bookings Table / List */}
             {bookings.length === 0 ? (
-              <div className="bg-white border border-dashed border-slate-300 rounded-xl py-12 text-center text-xs text-slate-500 shadow-sm">
-                <DoorOpen className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50" />
-                No reservations scheduled for {selectedDate}.
-                <div className="mt-3">
-                  <button
-                    onClick={() => openNewBookingModal('', selectedDate)}
-                    className="text-[#8B1515] hover:underline font-semibold"
-                  >
-                    + Book a room for this date
-                  </button>
-                </div>
+              <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
+                <DoorOpen className="w-7 h-7 text-slate-300 mx-auto mb-2" />
+                <p>No bookings for {selectedDate}.</p>
+                <button
+                  type="button"
+                  onClick={() => openNewBookingModal('', selectedDate)}
+                  className="mt-2.5 text-[#8B1515] hover:underline font-semibold cursor-pointer"
+                >
+                  + Book a room for this date
+                </button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {bookings.map((booking) => {
                   const startTimeStr = new Date(booking.startTime).toLocaleTimeString([], {
                     hour: '2-digit',
@@ -611,55 +624,54 @@ export default function RoomsView() {
                   return (
                     <div
                       key={booking._id}
-                      className={`bg-white border rounded-xl p-4 shadow-sm transition-all ${
-                        isCurrentActive
-                          ? 'border-[#8B1515] ring-1 ring-[#8B1515]/20'
-                          : 'border-slate-200'
+                      className={`bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+                        isCurrentActive ? 'border-l-4 border-l-[#8B1515]' : ''
                       }`}
                     >
                       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-serif font-bold text-base text-slate-900">
+                            <span className="font-semibold text-sm text-slate-950">
                               {booking.roomId?.name || 'Discussion Room'}
                             </span>
-                            <span className="text-xs px-2 py-0.5 rounded bg-red-50 text-[#8B1515] font-semibold border border-red-200">
+                            <span className="font-mono text-[11px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                               {booking.roomId?.roomNumber}
                             </span>
                             <span
-                              className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded ${displayState.badgeClass}`}
+                              className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${displayState.badgeClass}`}
                             >
                               {displayState.label}
                             </span>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                            <span className="flex items-center gap-1.5 font-semibold text-slate-800">
-                              <Clock className="w-3.5 h-3.5 text-[#8B1515]" />
-                              {startTimeStr} - {endTimeStr}
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600">
+                            <span className="inline-flex items-center gap-1 font-semibold text-slate-900 tabular-nums">
+                              <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              {startTimeStr} – {endTimeStr}
                             </span>
-                            <span>•</span>
+                            <span className="text-slate-300">•</span>
                             <span>
-                              Name: <strong className="text-slate-900">{booking.borrowerName}</strong>
+                              <strong className="font-medium text-slate-900">
+                                {booking.borrowerName}
+                              </strong>
                               {booking.courseAndYear
                                 ? ` (${booking.courseAndYear})`
                                 : booking.borrowerId
-                                ? ` (ID: ${booking.borrowerId})`
+                                ? ` (${booking.borrowerId})`
                                 : ''}
                             </span>
-                            <span>•</span>
-                            <span>
-                              No. of Users: <strong className="text-slate-800">{booking.attendeesCount}</strong>
-                            </span>
+                            <span className="text-slate-300">•</span>
+                            <span className="tabular-nums">{booking.attendeesCount} students</span>
                           </div>
 
-                          <div className="text-xs text-slate-600 mt-1">
-                            <span className="font-semibold text-slate-700">Purpose: </span>
+                          <div className="text-xs text-slate-600">
+                            <span className="text-slate-500">Purpose: </span>
                             {booking.purpose}
                           </div>
+
                           {booking.notes && (
-                            <div className="text-[11px] text-amber-700 italic">
-                              Staff Note: {booking.notes}
+                            <div className="text-[11px] text-amber-700">
+                              Note: {booking.notes}
                             </div>
                           )}
                         </div>
@@ -667,34 +679,38 @@ export default function RoomsView() {
                         {booking.status === 'active' && (
                           <div className="flex flex-wrap items-center gap-2 self-start lg:self-center border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100">
                             <button
+                              type="button"
                               onClick={() => handleUpdateBookingStatus(booking._id, 'completed')}
                               disabled={actionLoadingId === booking._id}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+                              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                             >
                               <CheckCircle className="w-3.5 h-3.5" />
-                              Check-out Room
+                              <span>Check Out</span>
                             </button>
 
                             <button
+                              type="button"
                               onClick={() => handleExtendBooking(booking._id, 30)}
                               disabled={actionLoadingId === booking._id}
-                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium border border-slate-300 transition-colors"
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
                             >
-                              +30m Extend
+                              +30 min
                             </button>
 
                             <button
+                              type="button"
                               onClick={() => handleExtendBooking(booking._id, 60)}
                               disabled={actionLoadingId === booking._id}
-                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium border border-slate-300 transition-colors"
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
                             >
-                              +60m Extend
+                              +1 hr
                             </button>
 
                             <button
+                              type="button"
                               onClick={() => handleUpdateBookingStatus(booking._id, 'cancelled')}
                               disabled={actionLoadingId === booking._id}
-                              className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium border border-rose-200 transition-colors"
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium border border-rose-200 transition-colors cursor-pointer disabled:opacity-50"
                             >
                               Cancel
                             </button>
@@ -709,64 +725,69 @@ export default function RoomsView() {
           </div>
         )}
 
-        {/* TAB 2: ROOM INVENTORY & CONFIG */}
+        {/* Tab 2: Rooms List */}
         {activeTab === 'rooms' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {rooms.length === 0 ? (
-              <div className="col-span-full bg-white border border-dashed border-slate-300 rounded-2xl py-12 px-4 text-center text-xs text-slate-500 shadow-sm flex flex-col items-center justify-center">
-                <DoorOpen className="w-10 h-10 text-slate-400 mb-2 opacity-50" />
-                <p className="font-semibold text-slate-700 text-sm">No discussion rooms configured yet</p>
-                <p className="text-slate-500 max-w-sm mt-1">
-                  Add your first discussion room to enable online reservations and group study scheduling.
+              <div className="col-span-full bg-white border border-slate-200 rounded-xl py-12 px-4 text-center text-xs text-slate-500">
+                <DoorOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                <p className="font-medium text-slate-800 text-sm">No discussion rooms yet</p>
+                <p className="text-slate-500 mt-1">
+                  Add a discussion room so staff can book study sessions here.
                 </p>
-                {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') ? (
+                {isAdmin && (
                   <button
-                    onClick={() => setShowRoomModal(true)}
-                    className="mt-4 px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white font-bold rounded-xl shadow-sm text-xs transition-colors cursor-pointer"
+                    type="button"
+                    onClick={openAddRoomModal}
+                    className="mt-4 px-4 py-2 bg-[#8B1515] hover:bg-[#721111] text-white font-semibold rounded-lg text-xs cursor-pointer"
                   >
-                    + Add Discussion Room
+                    + Add Room
                   </button>
-                ) : (
-                  <p className="mt-3 text-slate-400 italic text-[11px]">
-                    Contact your Library Administrator or Super Admin to configure discussion spaces.
-                  </p>
                 )}
               </div>
             ) : (
-              rooms.map((room) => (
-                <div
-                  key={room._id}
-                  className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow border border-slate-200 flex flex-col justify-between"
-                >
-                  <div>
-                    {/* Crimson Top Header */}
-                    <div className="bg-[#8B1515] text-white p-4 flex items-start justify-between">
-                      <div>
-                        <h3 className="font-serif font-bold text-base text-white">{room.name}</h3>
-                        <p className="text-xs text-rose-200">Room {room.roomNumber}</p>
-                      </div>
-                      <span
-                        className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
-                          room.status === 'available'
-                            ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-amber-950/80 text-amber-300 border border-amber-500/40'
-                        }`}
-                      >
-                        {room.status}
-                      </span>
-                    </div>
+              rooms.map((room) => {
+                const isAvailable = room.status === 'available';
+                return (
+                  <div
+                    key={room._id}
+                    className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold text-base text-slate-950">{room.name}</h3>
+                            <span className="font-mono text-xs font-medium text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                              {room.roomNumber}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-0.5">{room.location}</p>
+                        </div>
 
-                    <div className="p-4 space-y-3">
-                      <div className="text-xs text-slate-600 space-y-1">
-                        <p>
-                          <strong>Location:</strong> {room.location}
-                        </p>
-                        <p className="flex items-center gap-1">
-                          <Users className="w-3.5 h-3.5 text-slate-500" />
-                          <strong>Capacity:</strong> {room.capacity} users
-                        </p>
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md ${
+                            isAvailable
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isAvailable ? 'bg-emerald-500' : 'bg-amber-500'
+                            }`}
+                          />
+                          {isAvailable ? 'Available' : 'Maintenance'}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-600 space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Capacity: {room.capacity} students</span>
+                        </div>
                         {room.notes && (
-                          <p className="text-slate-500 italic text-[11px]">{room.notes}</p>
+                          <p className="text-slate-500 text-[11px]">{room.notes}</p>
                         )}
                       </div>
 
@@ -774,261 +795,250 @@ export default function RoomsView() {
                         {room.facilities.map((fac, idx) => (
                           <span
                             key={idx}
-                            className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium"
+                            className="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded"
                           >
                             {fac}
                           </span>
                         ))}
                       </div>
                     </div>
-                  </div>
 
-                  <div className="p-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs bg-slate-50/50">
-                    <button
-                      onClick={() =>
-                        handleToggleRoomStatus(
-                          room._id,
-                          room.status === 'available' ? 'maintenance' : 'available'
-                        )
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-semibold transition-colors cursor-pointer"
-                    >
-                      {room.status === 'available' ? 'Set Maintenance' : 'Set Available'}
-                    </button>
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleRoomStatus(
+                            room._id,
+                            room.status === 'available' ? 'maintenance' : 'available'
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                      >
+                        {room.status === 'available' ? 'Mark Maintenance' : 'Mark Available'}
+                      </button>
 
-                    <div className="flex items-center gap-1.5">
-                      {(currentUser?.role === 'admin' || currentUser?.role === 'super_admin') && (
-                        <button
-                          onClick={() => openEditRoomModal(room)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
-                          title="Edit Room Details (Admin)"
-                        >
-                          <Edit2 className="w-3.5 h-3.5 text-[#8B1515]" />
-                          <span>Edit</span>
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => openEditRoomModal(room)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Edit</span>
+                          </button>
+                        )}
 
-                      {currentUser?.role === 'super_admin' && (
-                        <button
-                          onClick={() => handleDeleteRoom(room._id)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
-                          title="Delete Room Permanently (Super Admin Only)"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                        {currentUser?.role === 'super_admin' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRoom(room._id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md transition-colors cursor-pointer"
+                            title="Remove Room"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
       </div>
 
-        {/* MODAL: NEW ROOM BOOKING */}
-        {showBookingModal && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
-            <div className="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl border border-slate-200 space-y-3 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                  <DoorOpen className="w-5 h-5 text-[#8B1515]" />
-                  New Discussion Room Reservation
-                </h3>
+      {/* Modal: New Room Booking */}
+      {showBookingModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-2xl w-full p-5 shadow-xl border border-slate-200 space-y-3 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-semibold text-base text-slate-950">New Room Booking</h3>
+              <button
+                type="button"
+                onClick={() => setShowBookingModal(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-md cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {bookingError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{bookingError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateBooking} className="space-y-3 text-xs">
+              <RoomBookingFormFields
+                formData={bookingFormData}
+                setFormData={setBookingFormData}
+                rooms={rooms}
+                policies={policies}
+                existingBookings={bookings}
+                isAdmin={isAdmin}
+              />
+
+              <div className="pt-2.5 border-t border-slate-100 flex justify-end gap-2">
                 <button
+                  type="button"
                   onClick={() => setShowBookingModal(false)}
-                  className="text-slate-400 hover:text-slate-600 p-1"
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={bookingSubmitting}
+                  className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] font-semibold text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {bookingSubmitting ? 'Saving...' : 'Save Booking'}
                 </button>
               </div>
+            </form>
+          </div>
+        </div>
+      )}
 
-              {bookingError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{bookingError}</span>
-                </div>
-              )}
+      {/* Modal: Add / Edit Room */}
+      {showRoomModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-3.5 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-semibold text-base text-slate-950">
+                {editingRoomId ? 'Edit Room Details' : 'Add Discussion Room'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRoomModal(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-md cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-              <form onSubmit={handleCreateBooking} className="space-y-3 text-xs">
-                <RoomBookingFormFields
-                  formData={bookingFormData}
-                  setFormData={setBookingFormData}
-                  rooms={rooms}
-                  policies={policies}
-                  existingBookings={bookings}
-                  isAdmin={
-                    currentUser?.role === 'admin' || currentUser?.role === 'super_admin'
-                  }
+            {roomError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                {roomError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveRoom} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Room Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Discussion Room 4"
+                  value={roomFormData.name}
+                  onChange={(e) => setRoomFormData({ ...roomFormData, name: e.target.value })}
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
                 />
-
-                <div className="pt-2.5 border-t border-slate-100 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowBookingModal(false)}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={bookingSubmitting}
-                    className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] font-semibold text-white disabled:opacity-50 shadow-sm cursor-pointer"
-                  >
-                    {bookingSubmitting ? 'Verifying Availability...' : 'Confirm Reservation'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* MODAL: ADD / EDIT ROOM */}
-        {showRoomModal && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-            <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-3.5 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 className="font-serif font-bold text-lg text-slate-900 flex items-center gap-2">
-                  {editingRoomId ? (
-                    <Edit2 className="w-5 h-5 text-[#8B1515]" />
-                  ) : (
-                    <PlusCircle className="w-5 h-5 text-[#8B1515]" />
-                  )}
-                  {editingRoomId ? 'Edit Discussion Room' : 'Add New Discussion Room'}
-                </h3>
-                <button onClick={() => setShowRoomModal(false)} className="text-slate-400 hover:text-slate-600">
-                  <X className="w-5 h-5" />
-                </button>
               </div>
 
-              {roomError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                  {roomError}
-                </div>
-              )}
-
-              <form onSubmit={handleSaveRoom} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Room Name *
-                  </label>
+                  <label className="block font-medium text-slate-700 mb-1">Room Code *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Discussion Room E"
-                    value={roomFormData.name}
-                    onChange={(e) => setRoomFormData({ ...roomFormData, name: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+                    placeholder="e.g. DR-04"
+                    value={roomFormData.roomNumber}
+                    onChange={(e) =>
+                      setRoomFormData({ ...roomFormData, roomNumber: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
                   />
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Room Number *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. DR-301"
-                      value={roomFormData.roomNumber}
-                      onChange={(e) =>
-                        setRoomFormData({ ...roomFormData, roomNumber: e.target.value })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Capacity (Pax) *
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      required
-                      placeholder="e.g. 15"
-                      value={roomFormData.capacity}
-                      onChange={(e) =>
-                        setRoomFormData({
-                          ...roomFormData,
-                          capacity: e.target.value.replace(/\D/g, ''),
-                        })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                    />
-                  </div>
-                </div>
-
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Location *
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Max Students *
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
                     required
-                    placeholder="e.g. Level 3, East Collaborative Wing"
-                    value={roomFormData.location}
+                    placeholder="e.g. 15"
+                    value={roomFormData.capacity}
                     onChange={(e) =>
-                      setRoomFormData({ ...roomFormData, location: e.target.value })
+                      setRoomFormData({
+                        ...roomFormData,
+                        capacity: e.target.value.replace(/\D/g, ''),
+                      })
                     }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Facilities (comma separated)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Table and Chairs, Whiteboard, AC"
-                    value={roomFormData.facilities}
-                    onChange={(e) =>
-                      setRoomFormData({ ...roomFormData, facilities: e.target.value })
-                    }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                  />
-                </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Location *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 2nd Floor, Norbert Building"
+                  value={roomFormData.location}
+                  onChange={(e) =>
+                    setRoomFormData({ ...roomFormData, location: e.target.value })
+                  }
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                />
+              </div>
 
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Notes (optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Room reminders or equipment details"
-                    value={roomFormData.notes}
-                    onChange={(e) =>
-                      setRoomFormData({ ...roomFormData, notes: e.target.value })
-                    }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-                  />
-                </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Amenities (comma separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Tables, Chairs, Whiteboard"
+                  value={roomFormData.facilities}
+                  onChange={(e) =>
+                    setRoomFormData({ ...roomFormData, facilities: e.target.value })
+                  }
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                />
+              </div>
 
-                <div className="pt-2.5 border-t border-slate-100 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowRoomModal(false)}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={roomSubmitting}
-                    className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] font-semibold text-white shadow-sm cursor-pointer disabled:opacity-50"
-                  >
-                    {roomSubmitting
-                      ? 'Saving...'
-                      : editingRoomId
-                      ? 'Save Changes'
-                      : 'Create Room'}
-                  </button>
-                </div>
-              </form>
-            </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Notes (optional)</label>
+                <input
+                  type="text"
+                  placeholder="Any reminders for this room"
+                  value={roomFormData.notes}
+                  onChange={(e) =>
+                    setRoomFormData({ ...roomFormData, notes: e.target.value })
+                  }
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                />
+              </div>
+
+              <div className="pt-2.5 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRoomModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={roomSubmitting}
+                  className="px-4 py-2 rounded-lg bg-[#8B1515] hover:bg-[#721111] font-semibold text-white cursor-pointer disabled:opacity-50"
+                >
+                  {roomSubmitting
+                    ? 'Saving...'
+                    : editingRoomId
+                    ? 'Save Changes'
+                    : 'Add Room'}
+                </button>
+              </div>
+            </form>
           </div>
-        )}
+        </div>
+      )}
     </>
   );
 }

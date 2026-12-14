@@ -396,9 +396,9 @@ export default function RoomBookingFormFields({
                   manualTimeEditedRef.current = false;
                   setFormData({ ...formData, roomId: e.target.value });
                 }}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
               >
-                <option value="">-- Choose an available room --</option>
+                <option value="">Choose an available room...</option>
                 {rooms
                   .filter((r) => r.status === 'available')
                   .map((r) => (
@@ -468,8 +468,8 @@ export default function RoomBookingFormFields({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-slate-700">No. of Users *</label>
-                <span className="text-[10px] text-slate-400">
-                  {activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity} policy
+                <span className="text-[11px] text-slate-400">
+                  {activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity} students
                 </span>
               </div>
               <input
@@ -548,8 +548,8 @@ export default function RoomBookingFormFields({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="font-semibold text-slate-700">No. of Users *</label>
-              <span className="text-[10px] text-slate-400">
-                {activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity} policy
+              <span className="text-[11px] text-slate-400">
+                {activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity} students
               </span>
             </div>
             <input
@@ -731,10 +731,10 @@ export default function RoomBookingFormFields({
         )}
       </div>
 
-      {/* Administrative Override (Admin & Super Admin Only) */}
+      {/* Admin Override (Admin & Super Admin Only) */}
       {isAdmin && (
-        <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
-          <label className="flex items-center gap-2 cursor-pointer font-bold text-amber-900">
+        <div className="px-3 py-2 rounded-lg bg-amber-50/70 border border-amber-200/80 text-xs">
+          <label className="flex items-center gap-2 cursor-pointer font-medium text-amber-900">
             <input
               type="checkbox"
               checked={formData.adminOverride}
@@ -744,7 +744,7 @@ export default function RoomBookingFormFields({
               className="w-3.5 h-3.5 rounded text-[#8B1515] focus:ring-[#8B1515]"
             />
             <span>
-              Administrative Override: Bypass Capacity ({activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity}), Hours & {activePolicies.maxSlotDurationHours}h Limit
+              Admin Override: Allow outside normal rules ({activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity} students, hours, &amp; {activePolicies.maxSlotDurationHours}h limit)
             </span>
           </label>
         </div>

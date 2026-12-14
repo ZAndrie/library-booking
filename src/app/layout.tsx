@@ -10,8 +10,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Cor Jesu College | Library Booking System',
-  description: 'Cor Jesu College Library Staff & Admin Portal for Discussion Room Bookings and Laptop Borrowing Services',
+  title: 'Cor Jesu College Library — Room & Laptop Booking',
+  description:
+    'Cor Jesu College Learning Information and Resource Center room reservations and laptop borrowing.',
   icons: {
     icon: '/cjc-logo.png',
     apple: '/cjc-logo.png',
@@ -25,7 +26,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased text-slate-900">
+      <body className="min-h-screen bg-[#F7F7F8] font-sans antialiased text-slate-900 selection:bg-[#8B1515] selection:text-white">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
