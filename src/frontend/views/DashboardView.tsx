@@ -97,6 +97,9 @@ export default function DashboardView() {
   const [checkoutFormData, setCheckoutFormData] = useState({
     borrowerName: '',
     borrowerId: '',
+    department: '',
+    course: '',
+    yearLevel: '',
     borrowerEmail: '',
     dueTime: '17:00',
     notes: '',
@@ -202,6 +205,9 @@ export default function DashboardView() {
         body: JSON.stringify({
           roomId: selectedRoomForBooking._id,
           borrowerName: bookingFormData.borrowerName,
+          department: bookingFormData.department,
+          course: bookingFormData.course,
+          yearLevel: bookingFormData.yearLevel,
           courseAndYear: bookingFormData.courseAndYear,
           startTime: startDateTime.toISOString(),
           endTime: endDateTime.toISOString(),
@@ -238,6 +244,9 @@ export default function DashboardView() {
     setCheckoutFormData({
       borrowerName: '',
       borrowerId: '',
+      department: '',
+      course: '',
+      yearLevel: '',
       borrowerEmail: '',
       dueTime: policies.operatingHoursEnd,
       notes: '',
@@ -260,6 +269,9 @@ export default function DashboardView() {
           laptopId: selectedLaptopForCheckout._id,
           borrowerName: checkoutFormData.borrowerName,
           borrowerId: checkoutFormData.borrowerId,
+          department: checkoutFormData.department || undefined,
+          course: checkoutFormData.course || undefined,
+          yearLevel: checkoutFormData.yearLevel || undefined,
           borrowerEmail: checkoutFormData.borrowerEmail,
           dueAt: dueDateTime.toISOString(),
           checkoutNotes: checkoutFormData.notes,
@@ -776,6 +788,86 @@ export default function DashboardView() {
                     placeholder="e.g. 2026-99381"
                     className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Department</label>
+                  <select
+                    value={checkoutFormData.department}
+                    onChange={(e) => {
+                      const nextDept = e.target.value;
+                      const matchedCourse = policies.courses.find(
+                        (c) => c.code === checkoutFormData.course
+                      );
+                      const keepCourse =
+                        !nextDept || !matchedCourse || matchedCourse.department === nextDept;
+                      setCheckoutFormData({
+                        ...checkoutFormData,
+                        department: nextDept,
+                        course: keepCourse ? checkoutFormData.course : '',
+                      });
+                    }}
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  >
+                    <option value="">All Departments</option>
+                    {policies.departments.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Course / Program *
+                  </label>
+                  <select
+                    required
+                    value={checkoutFormData.course}
+                    onChange={(e) => {
+                      const nextCourse = e.target.value;
+                      const matched = policies.courses.find((c) => c.code === nextCourse);
+                      setCheckoutFormData({
+                        ...checkoutFormData,
+                        course: nextCourse,
+                        department: matched ? matched.department : checkoutFormData.department,
+                      });
+                    }}
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  >
+                    <option value="">Select course...</option>
+                    {policies.courses
+                      .filter(
+                        (c) => !checkoutFormData.department || c.department === checkoutFormData.department
+                      )
+                      .map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Year Level *</label>
+                  <select
+                    required
+                    value={checkoutFormData.yearLevel}
+                    onChange={(e) =>
+                      setCheckoutFormData({ ...checkoutFormData, yearLevel: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  >
+                    <option value="">Select year...</option>
+                    {policies.yearLevels.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

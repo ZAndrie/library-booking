@@ -117,6 +117,18 @@ export async function fetchClientPolicies(force = false): Promise<SystemPolicyDa
           d.setting.operatingHoursEnd || DEFAULT_SYSTEM_POLICIES.operatingHoursEnd,
         overdueGraceMinutes:
           d.setting.overdueGraceMinutes ?? DEFAULT_SYSTEM_POLICIES.overdueGraceMinutes,
+        departments:
+          Array.isArray(d.setting.departments) && d.setting.departments.length > 0
+            ? d.setting.departments
+            : DEFAULT_SYSTEM_POLICIES.departments,
+        courses:
+          Array.isArray(d.setting.courses) && d.setting.courses.length > 0
+            ? d.setting.courses
+            : DEFAULT_SYSTEM_POLICIES.courses,
+        yearLevels:
+          Array.isArray(d.setting.yearLevels) && d.setting.yearLevels.length > 0
+            ? d.setting.yearLevels
+            : DEFAULT_SYSTEM_POLICIES.yearLevels,
       };
       cachedPolicies = next;
       policiesFetchedAt = Date.now();

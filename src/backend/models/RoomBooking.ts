@@ -4,6 +4,9 @@ export interface IRoomBooking {
   roomId: mongoose.Types.ObjectId;
   borrowerName: string;
   borrowerId?: string;
+  department?: string;
+  course?: string;
+  yearLevel?: string;
   courseAndYear?: string;
   borrowerEmail?: string;
   borrowerContact?: string;
@@ -24,6 +27,9 @@ const RoomBookingSchema = new Schema<IRoomBooking>(
     roomId: { type: Schema.Types.ObjectId, ref: 'Room', required: true, index: true },
     borrowerName: { type: String, required: true, trim: true },
     borrowerId: { type: String, trim: true, uppercase: true, default: '' },
+    department: { type: String, trim: true, uppercase: true, default: '' },
+    course: { type: String, trim: true, uppercase: true, default: '' },
+    yearLevel: { type: String, trim: true, default: '' },
     courseAndYear: { type: String, trim: true, default: '' },
     borrowerEmail: { type: String, trim: true, lowercase: true },
     borrowerContact: { type: String, trim: true },

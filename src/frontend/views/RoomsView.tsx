@@ -30,6 +30,8 @@ import {
   Trash2,
   Edit2,
   X,
+  History,
+  Search,
 } from 'lucide-react';
 
 interface Room {
@@ -48,6 +50,9 @@ interface RoomBooking {
   roomId: Room;
   borrowerName: string;
   borrowerId?: string;
+  department?: string;
+  course?: string;
+  yearLevel?: string;
   courseAndYear?: string;
   borrowerEmail?: string;
   borrowerContact?: string;
@@ -63,7 +68,7 @@ interface RoomBooking {
 export default function RoomsView() {
   const { toast } = useToast();
   const [currentUser, setCurrentUser] = useState<any>(() => getStoredClientUser());
-  const [activeTab, setActiveTab] = useState<'schedule' | 'rooms'>('schedule');
+  const [activeTab, setActiveTab] = useState<'schedule' | 'archive' | 'rooms'>('schedule');
   const [rooms, setRooms] = useState<Room[]>([]);
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
   const [policies, setPolicies] = useState<SystemPolicyData>(DEFAULT_SYSTEM_POLICIES);
@@ -75,7 +80,7 @@ export default function RoomsView() {
     return () => clearInterval(ticker);
   }, []);
 
-  // Filters (default to All dates so All Statuses shows ended and historical bookings)
+  // Filters (default to All dates)
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -84,6 +89,8 @@ export default function RoomsView() {
     }
     return 'all';
   });
+  const [archiveStatusFilter, setArchiveStatusFilter] = useState<string>('all');
+  const [archiveSearch, setArchiveSearch] = useState<string>('');
   const [roomFilter, setRoomFilter] = useState<string>('all');
 
   // Booking Modal
@@ -127,6 +134,8 @@ export default function RoomsView() {
         setActiveTab('schedule');
         setStatusFilter('ended');
         setSelectedDate('');
+      } else if (tabParam === 'archive') {
+        setActiveTab('archive');
       } else if (tabParam === 'rooms') {
         setActiveTab('rooms');
       } else if (tabParam === 'schedule') {
@@ -232,11 +241,6 @@ export default function RoomsView() {
       setLoading(true);
       const queryParams = new URLSearchParams();
       if (selectedDate) queryParams.set('date', selectedDate);
-      if (statusFilter === 'ended') {
-        queryParams.set('status', 'active');
-      } else if (statusFilter && statusFilter !== 'all') {
-        queryParams.set('status', statusFilter);
-      }
       if (roomFilter && roomFilter !== 'all') queryParams.set('roomId', roomFilter);
 
       const res = await fetch(`/api/room-bookings?${queryParams.toString()}`);
@@ -260,7 +264,7 @@ export default function RoomsView() {
 
   useEffect(() => {
     fetchBookings();
-  }, [selectedDate, statusFilter, roomFilter]);
+  }, [selectedDate, roomFilter]);
 
   const handleCreateBooking = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -290,6 +294,9 @@ export default function RoomsView() {
       const payload = {
         roomId: bookingFormData.roomId,
         borrowerName: bookingFormData.borrowerName,
+        department: bookingFormData.department,
+        course: bookingFormData.course,
+        yearLevel: bookingFormData.yearLevel,
         courseAndYear: bookingFormData.courseAndYear,
         startTime: startDateTime.toISOString(),
         endTime: endDateTime.toISOString(),
@@ -500,12 +507,8 @@ export default function RoomsView() {
 
   const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
 
-  const filteredBookings =
-    statusFilter === 'ended'
-      ? bookings.filter(
-          (booking) => getRoomBookingDisplayState(booking, nowTick).kind === 'pending_checkout'
-        )
-      : bookings;
+  const currentBookingsAll = bookings.filter((booking) => booking.status === 'active');
+  const archivedBookingsAll = bookings.filter((booking) => booking.status !== 'active');
 
   const statusRank = (kind: string) => {
     switch (kind) {
@@ -520,18 +523,149 @@ export default function RoomsView() {
     }
   };
 
-  const displayedBookings = [...filteredBookings].sort((a, b) => {
-    const kindA = getRoomBookingDisplayState(a, nowTick).kind;
-    const kindB = getRoomBookingDisplayState(b, nowTick).kind;
-    const rankDiff = statusRank(kindA) - statusRank(kindB);
-    if (rankDiff !== 0) return rankDiff;
-    const timeA = new Date(a.startTime).getTime();
-    const timeB = new Date(b.startTime).getTime();
-    if (kindA === 'active_session' || kindA === 'reserved') {
-      return timeA - timeB;
-    }
-    return timeB - timeA;
-  });
+  const filteredCurrentBookings = currentBookingsAll
+    .filter((booking) => {
+      const kind = getRoomBookingDisplayState(booking, nowTick).kind;
+      if (statusFilter === 'ended') return kind === 'pending_checkout';
+      if (statusFilter === 'in_session') return kind === 'active_session';
+      if (statusFilter === 'reserved') return kind === 'reserved';
+      return true;
+    })
+    .sort((a, b) => {
+      const kindA = getRoomBookingDisplayState(a, nowTick).kind;
+      const kindB = getRoomBookingDisplayState(b, nowTick).kind;
+      const rankDiff = statusRank(kindA) - statusRank(kindB);
+      if (rankDiff !== 0) return rankDiff;
+      const timeA = new Date(a.startTime).getTime();
+      const timeB = new Date(b.startTime).getTime();
+      return kindA === 'pending_checkout' ? timeB - timeA : timeA - timeB;
+    });
+
+  const filteredArchiveBookings = archivedBookingsAll
+    .filter((booking) => {
+      if (archiveStatusFilter !== 'all' && booking.status !== archiveStatusFilter) return false;
+      if (archiveSearch.trim()) {
+        const q = archiveSearch.trim().toLowerCase();
+        const hay = `${booking.borrowerName} ${booking.courseAndYear || ''} ${booking.department || ''} ${booking.purpose || ''} ${booking.roomId?.name || ''} ${booking.roomId?.roomNumber || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+
+  const renderBookingCard = (booking: RoomBooking) => {
+    const startDateObj = new Date(booking.startTime);
+    const bookingDateStr = getLocalDateString(startDateObj);
+    const showDatePrefix = !selectedDate || bookingDateStr !== selectedDate;
+    const bookingDateLabel = startDateObj.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    const startTimeStr = startDateObj.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const endTimeStr = new Date(booking.endTime).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const displayState = getRoomBookingDisplayState(booking, nowTick);
+    const isCurrentActive = displayState.kind === 'active_session';
+    const academicLabel = [booking.courseAndYear || booking.borrowerId, booking.department]
+      .filter(Boolean)
+      .join(' • ');
+
+    return (
+      <div
+        key={booking._id}
+        className={`bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+          isCurrentActive ? 'border-l-4 border-l-[#8B1515]' : ''
+        }`}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-sm text-slate-950">
+                {booking.roomId?.name || 'Discussion Room'}
+              </span>
+              <span className="font-mono text-[11px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                {booking.roomId?.roomNumber}
+              </span>
+              <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${displayState.badgeClass}`}>
+                {displayState.label}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-900 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                {showDatePrefix ? `${bookingDateLabel} • ` : ''}
+                {startTimeStr} – {endTimeStr}
+              </span>
+              <span className="text-slate-300">•</span>
+              <span>
+                <strong className="font-medium text-slate-900">{booking.borrowerName}</strong>
+                {academicLabel ? ` (${academicLabel})` : ''}
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className="tabular-nums">{booking.attendeesCount} students</span>
+            </div>
+
+            <div className="text-xs text-slate-600">
+              <span className="text-slate-500">Purpose: </span>
+              {booking.purpose}
+            </div>
+
+            {booking.notes && (
+              <div className="text-[11px] text-amber-700">Note: {booking.notes}</div>
+            )}
+          </div>
+
+          {booking.status === 'active' && (
+            <div className="flex flex-wrap items-center gap-2 self-start lg:self-center border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100">
+              <button
+                type="button"
+                onClick={() => handleUpdateBookingStatus(booking._id, 'completed')}
+                disabled={actionLoadingId === booking._id}
+                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle className="w-3.5 h-3.5" />
+                <span>Check Out</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExtendBooking(booking._id, 30)}
+                disabled={actionLoadingId === booking._id}
+                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                +30 min
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExtendBooking(booking._id, 60)}
+                disabled={actionLoadingId === booking._id}
+                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                +1 hr
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleUpdateBookingStatus(booking._id, 'cancelled')}
+                disabled={actionLoadingId === booking._id}
+                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium border border-rose-200 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -543,7 +677,7 @@ export default function RoomsView() {
               Discussion Rooms
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Manage room bookings, check-outs, and room details.
+              Manage room bookings, check-outs, and previous records.
             </p>
           </div>
 
@@ -570,23 +704,37 @@ export default function RoomsView() {
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-slate-200 gap-6">
+        <div className="flex border-b border-slate-200 gap-6 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('schedule')}
-            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'schedule'
                 ? 'border-[#8B1515] text-slate-950'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
-            <span>Bookings &amp; Schedule</span>
+            <span>Current Bookings ({currentBookingsAll.length})</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('archive')}
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'archive'
+                ? 'border-[#8B1515] text-slate-950'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Previous Records ({archivedBookingsAll.length})</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setActiveTab('rooms')}
-            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'rooms'
                 ? 'border-[#8B1515] text-slate-950'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -597,7 +745,7 @@ export default function RoomsView() {
           </button>
         </div>
 
-        {/* Tab 1: Bookings */}
+        {/* Tab 1: Current Bookings (In Session, Time Ended, Reserved) */}
         {activeTab === 'schedule' && (
           <div className="space-y-4">
             {/* Filters */}
@@ -666,23 +814,23 @@ export default function RoomsView() {
                   }}
                   className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                 >
-                  <option value="all">All Statuses</option>
+                  <option value="all">All Current</option>
+                  <option value="in_session">In Session</option>
                   <option value="ended">Time Ended</option>
-                  <option value="active">Active &amp; Reserved</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="no_show">No Show</option>
+                  <option value="reserved">Reserved</option>
                 </select>
               </div>
 
               <div className="ml-auto text-xs text-slate-500 pb-1 tabular-nums">
                 {loading
                   ? 'Loading...'
-                  : `${displayedBookings.length} ${displayedBookings.length === 1 ? 'booking' : 'bookings'}`}
+                  : `${filteredCurrentBookings.length} ${
+                      filteredCurrentBookings.length === 1 ? 'booking' : 'bookings'
+                    }`}
               </div>
             </div>
 
-            {displayedBookings.length === 0 ? (
+            {filteredCurrentBookings.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
                 <DoorOpen className="w-7 h-7 text-slate-300 mx-auto mb-2" />
                 {statusFilter === 'ended' ? (
@@ -691,147 +839,135 @@ export default function RoomsView() {
                   <>
                     <p>
                       {selectedDate
-                        ? `No bookings for ${selectedDate}.`
-                        : 'No bookings match your filters.'}
+                        ? `No current bookings for ${selectedDate}.`
+                        : 'No active or upcoming room bookings right now.'}
                     </p>
                     <button
                       type="button"
                       onClick={() => openNewBookingModal('', selectedDate || getLocalDateString())}
                       className="mt-2.5 text-[#8B1515] hover:underline font-semibold cursor-pointer"
                     >
-                      + Book a room for this date
+                      + Book a room
                     </button>
                   </>
                 )}
               </div>
             ) : (
               <div className="space-y-2.5">
-                {displayedBookings.map((booking) => {
-                  const startDateObj = new Date(booking.startTime);
-                  const bookingDateStr = getLocalDateString(startDateObj);
-                  const showDatePrefix = !selectedDate || bookingDateStr !== selectedDate;
-                  const bookingDateLabel = startDateObj.toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  });
-                  const startTimeStr = startDateObj.toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-                  const endTimeStr = new Date(booking.endTime).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-                  const displayState = getRoomBookingDisplayState(booking, nowTick);
-                  const isCurrentActive = displayState.kind === 'active_session';
-
-                  return (
-                    <div
-                      key={booking._id}
-                      className={`bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
-                        isCurrentActive ? 'border-l-4 border-l-[#8B1515]' : ''
-                      }`}
-                    >
-                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-sm text-slate-950">
-                              {booking.roomId?.name || 'Discussion Room'}
-                            </span>
-                            <span className="font-mono text-[11px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
-                              {booking.roomId?.roomNumber}
-                            </span>
-                            <span
-                              className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${displayState.badgeClass}`}
-                            >
-                              {displayState.label}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600">
-                            <span className="inline-flex items-center gap-1 font-semibold text-slate-900 tabular-nums">
-                              <Clock className="w-3.5 h-3.5 text-slate-400" />
-                              {showDatePrefix ? `${bookingDateLabel} • ` : ''}
-                              {startTimeStr} – {endTimeStr}
-                            </span>
-                            <span className="text-slate-300">•</span>
-                            <span>
-                              <strong className="font-medium text-slate-900">
-                                {booking.borrowerName}
-                              </strong>
-                              {booking.courseAndYear
-                                ? ` (${booking.courseAndYear})`
-                                : booking.borrowerId
-                                ? ` (${booking.borrowerId})`
-                                : ''}
-                            </span>
-                            <span className="text-slate-300">•</span>
-                            <span className="tabular-nums">{booking.attendeesCount} students</span>
-                          </div>
-
-                          <div className="text-xs text-slate-600">
-                            <span className="text-slate-500">Purpose: </span>
-                            {booking.purpose}
-                          </div>
-
-                          {booking.notes && (
-                            <div className="text-[11px] text-amber-700">
-                              Note: {booking.notes}
-                            </div>
-                          )}
-                        </div>
-
-                        {booking.status === 'active' && (
-                          <div className="flex flex-wrap items-center gap-2 self-start lg:self-center border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100">
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateBookingStatus(booking._id, 'completed')}
-                              disabled={actionLoadingId === booking._id}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                            >
-                              <CheckCircle className="w-3.5 h-3.5" />
-                              <span>Check Out</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleExtendBooking(booking._id, 30)}
-                              disabled={actionLoadingId === booking._id}
-                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
-                            >
-                              +30 min
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleExtendBooking(booking._id, 60)}
-                              disabled={actionLoadingId === booking._id}
-                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
-                            >
-                              +1 hr
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateBookingStatus(booking._id, 'cancelled')}
-                              disabled={actionLoadingId === booking._id}
-                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium border border-rose-200 transition-colors cursor-pointer disabled:opacity-50"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                {filteredCurrentBookings.map((booking) => renderBookingCard(booking))}
               </div>
             )}
           </div>
         )}
 
-        {/* Tab 2: Rooms List */}
+        {/* Tab 2: Previous Records (Checked Out / Completed, Cancelled, No Show) */}
+        {activeTab === 'archive' && (
+          <div className="space-y-4">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-end gap-3">
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Search
+                </label>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Student, course, room, or purpose..."
+                    value={archiveSearch}
+                    onChange={(e) => setArchiveSearch(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-500">
+                    Date
+                  </label>
+                  {selectedDate ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate('')}
+                      className="text-[11px] font-medium text-[#8B1515] hover:underline cursor-pointer"
+                    >
+                      All dates
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate(getLocalDateString())}
+                      className="text-[11px] font-medium text-[#8B1515] hover:underline cursor-pointer"
+                    >
+                      Today
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Room
+                </label>
+                <select
+                  value={roomFilter}
+                  onChange={(e) => setRoomFilter(e.target.value)}
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                >
+                  <option value="all">All Rooms</option>
+                  {rooms.map((r) => (
+                    <option key={r._id} value={r._id}>
+                      {r.name} ({r.roomNumber})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Record Status
+                </label>
+                <select
+                  value={archiveStatusFilter}
+                  onChange={(e) => setArchiveStatusFilter(e.target.value)}
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                >
+                  <option value="all">All Previous</option>
+                  <option value="completed">Checked Out (Completed)</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="no_show">No Show</option>
+                </select>
+              </div>
+
+              <div className="ml-auto text-xs text-slate-500 pb-1 tabular-nums">
+                {loading
+                  ? 'Loading...'
+                  : `${filteredArchiveBookings.length} ${
+                      filteredArchiveBookings.length === 1 ? 'record' : 'records'
+                    }`}
+              </div>
+            </div>
+
+            {filteredArchiveBookings.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
+                <History className="w-7 h-7 text-slate-300 mx-auto mb-2" />
+                <p>No checked-out or previous room records found.</p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredArchiveBookings.map((booking) => renderBookingCard(booking))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: Rooms List */}
         {activeTab === 'rooms' && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {rooms.length === 0 ? (

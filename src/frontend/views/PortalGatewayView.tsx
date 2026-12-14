@@ -72,6 +72,7 @@ export default function PortalGatewayView() {
           }
           if (availData.success && availData.data?.settings) {
             setPolicies({
+              ...DEFAULT_SYSTEM_POLICIES,
               minRoomCapacity:
                 availData.data.settings.minRoomCapacity ??
                 DEFAULT_SYSTEM_POLICIES.minRoomCapacity,

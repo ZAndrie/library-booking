@@ -23,6 +23,7 @@ import {
   Users,
   FileText,
   Sliders,
+  BarChart3,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -318,11 +319,10 @@ export default function AppShell({ children }: AppShellProps) {
       {
         label: 'Management',
         items: [
+          { label: 'Reports', href: '/admin/reports', icon: BarChart3 },
           { label: 'Staff & Admins', href: '/admin/users', icon: Users },
           { label: 'Activity History', href: '/admin/audit', icon: FileText },
-          ...(isSuperAdmin
-            ? [{ label: 'Library Rules', href: '/admin/settings', icon: Sliders }]
-            : []),
+          { label: 'Library Settings', href: '/admin/settings', icon: Sliders },
         ],
       },
       {
@@ -348,12 +348,14 @@ export default function AppShell({ children }: AppShellProps) {
     ? 'Discussion Rooms'
     : isLaptopsPortal
     ? 'Laptop Borrowing'
+    : pathname.startsWith('/admin/reports')
+    ? 'Usage Reports'
     : pathname.startsWith('/admin/users')
     ? 'Staff & Admins'
     : pathname.startsWith('/admin/audit')
     ? 'Activity History'
     : pathname.startsWith('/admin/settings')
-    ? 'Library Rules'
+    ? 'Library Settings'
     : 'Library Overview';
 
   const headerContextSubtitle = isRoomsPortal

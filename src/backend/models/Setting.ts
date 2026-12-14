@@ -1,5 +1,13 @@
 import mongoose, { Schema, Model } from 'mongoose';
-import { DEFAULT_SYSTEM_POLICIES, SystemPolicyData } from '@/lib/policyUtils';
+import {
+  AcademicDepartmentItem,
+  CourseProgramItem,
+  DEFAULT_ACADEMIC_COURSES,
+  DEFAULT_ACADEMIC_DEPARTMENTS,
+  DEFAULT_SYSTEM_POLICIES,
+  DEFAULT_YEAR_LEVELS,
+  SystemPolicyData,
+} from '@/lib/policyUtils';
 
 export interface ISetting {
   minRoomCapacity: number;
@@ -8,9 +16,29 @@ export interface ISetting {
   operatingHoursStart: string;
   operatingHoursEnd: string;
   overdueGraceMinutes: number;
+  departments: AcademicDepartmentItem[];
+  courses: CourseProgramItem[];
+  yearLevels: string[];
   updatedByStaffId?: mongoose.Types.ObjectId;
   updatedAt?: Date;
 }
+
+const DepartmentSubSchema = new Schema<AcademicDepartmentItem>(
+  {
+    code: { type: String, required: true, trim: true, uppercase: true },
+    name: { type: String, required: true, trim: true },
+  },
+  { _id: false }
+);
+
+const CourseSubSchema = new Schema<CourseProgramItem>(
+  {
+    code: { type: String, required: true, trim: true, uppercase: true },
+    name: { type: String, required: true, trim: true },
+    department: { type: String, required: true, trim: true, uppercase: true },
+  },
+  { _id: false }
+);
 
 const SettingSchema = new Schema<ISetting>(
   {
@@ -20,6 +48,9 @@ const SettingSchema = new Schema<ISetting>(
     operatingHoursStart: { type: String, default: '08:00', required: true },
     operatingHoursEnd: { type: String, default: '17:00', required: true },
     overdueGraceMinutes: { type: Number, default: 15, required: true },
+    departments: { type: [DepartmentSubSchema], default: DEFAULT_ACADEMIC_DEPARTMENTS },
+    courses: { type: [CourseSubSchema], default: DEFAULT_ACADEMIC_COURSES },
+    yearLevels: { type: [String], default: DEFAULT_YEAR_LEVELS },
     updatedByStaffId: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   {
@@ -53,6 +84,18 @@ export async function getEffectiveSystemSettings(): Promise<SystemPolicyData> {
       operatingHoursStart: doc.operatingHoursStart || DEFAULT_SYSTEM_POLICIES.operatingHoursStart,
       operatingHoursEnd: doc.operatingHoursEnd || DEFAULT_SYSTEM_POLICIES.operatingHoursEnd,
       overdueGraceMinutes: Number(doc.overdueGraceMinutes ?? DEFAULT_SYSTEM_POLICIES.overdueGraceMinutes),
+      departments:
+        Array.isArray(doc.departments) && doc.departments.length > 0
+          ? doc.departments.map((d) => ({ code: d.code, name: d.name }))
+          : DEFAULT_ACADEMIC_DEPARTMENTS,
+      courses:
+        Array.isArray(doc.courses) && doc.courses.length > 0
+          ? doc.courses.map((c) => ({ code: c.code, name: c.name, department: c.department }))
+          : DEFAULT_ACADEMIC_COURSES,
+      yearLevels:
+        Array.isArray(doc.yearLevels) && doc.yearLevels.length > 0
+          ? doc.yearLevels
+          : DEFAULT_YEAR_LEVELS,
     };
     cachedPolicies = resolved;
     cacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;

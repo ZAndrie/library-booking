@@ -4,6 +4,10 @@ export interface ILaptopLoan {
   laptopId: mongoose.Types.ObjectId;
   borrowerName: string;
   borrowerId: string;
+  department?: string;
+  course?: string;
+  yearLevel?: string;
+  courseAndYear?: string;
   borrowerEmail?: string;
   borrowerContact?: string;
   borrowedAt: Date;
@@ -25,6 +29,10 @@ const LaptopLoanSchema = new Schema<ILaptopLoan>(
     laptopId: { type: Schema.Types.ObjectId, ref: 'Laptop', required: true, index: true },
     borrowerName: { type: String, required: true, trim: true },
     borrowerId: { type: String, required: true, trim: true, uppercase: true, index: true },
+    department: { type: String, trim: true, uppercase: true, default: '' },
+    course: { type: String, trim: true, uppercase: true, default: '' },
+    yearLevel: { type: String, trim: true, default: '' },
+    courseAndYear: { type: String, trim: true, default: '' },
     borrowerEmail: { type: String, trim: true, lowercase: true },
     borrowerContact: { type: String, trim: true },
     borrowedAt: { type: Date, default: Date.now, required: true },

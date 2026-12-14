@@ -105,6 +105,7 @@ export default function LandingView() {
           }
           if (json.data.settings) {
             setPolicies({
+              ...DEFAULT_SYSTEM_POLICIES,
               minRoomCapacity:
                 json.data.settings.minRoomCapacity ?? DEFAULT_SYSTEM_POLICIES.minRoomCapacity,
               maxRoomCapacity:

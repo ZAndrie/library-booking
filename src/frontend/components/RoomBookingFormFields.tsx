@@ -37,6 +37,9 @@ export interface ActiveRoomSlot {
 export interface RoomBookingFormState {
   roomId: string;
   borrowerName: string;
+  department: string;
+  course: string;
+  yearLevel: string;
   courseAndYear: string;
   date: string;
   startTime: string;
@@ -174,6 +177,9 @@ export function createDynamicBookingState(
   return {
     roomId,
     borrowerName: '',
+    department: '',
+    course: '',
+    yearLevel: '',
     courseAndYear: '',
     date: getLocalDateString(now),
     startTime,
@@ -379,9 +385,107 @@ export default function RoomBookingFormFields({
     applyNextAvailableSlot(formData.roomId, todayStr);
   };
 
+  const renderAcademicFields = () => {
+    const filteredCourses = activePolicies.courses.filter(
+      (c) => !formData.department || c.department === formData.department
+    );
+    const buildCombined = (course: string, yearLevel: string) =>
+      course && yearLevel ? `${course} - ${yearLevel}` : course || yearLevel || '';
+
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div>
+          <label className="block font-semibold text-slate-700 mb-1">
+            Department
+          </label>
+          <select
+            value={formData.department}
+            onChange={(e) => {
+              const nextDept = e.target.value;
+              const currentCourseObj = activePolicies.courses.find(
+                (c) => c.code === formData.course
+              );
+              const keepCourse =
+                !nextDept || !currentCourseObj || currentCourseObj.department === nextDept;
+              const nextCourse = keepCourse ? formData.course : '';
+              setFormData((prev) => ({
+                ...prev,
+                department: nextDept,
+                course: nextCourse,
+                courseAndYear: buildCombined(nextCourse, prev.yearLevel),
+              }));
+            }}
+            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+          >
+            <option value="">All Departments</option>
+            {activePolicies.departments.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.code} — {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block font-semibold text-slate-700 mb-1">
+            Course / Program *
+          </label>
+          <select
+            required
+            value={formData.course}
+            onChange={(e) => {
+              const nextCourse = e.target.value;
+              const matched = activePolicies.courses.find((c) => c.code === nextCourse);
+              setFormData((prev) => ({
+                ...prev,
+                course: nextCourse,
+                department: matched ? matched.department : prev.department,
+                courseAndYear: buildCombined(nextCourse, prev.yearLevel),
+              }));
+            }}
+            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+          >
+            <option value="">Select course...</option>
+            {filteredCourses.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} ({c.department})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block font-semibold text-slate-700 mb-1">
+            Year Level *
+          </label>
+          <select
+            required
+            value={formData.yearLevel}
+            onChange={(e) => {
+              const nextYear = e.target.value;
+              setFormData((prev) => ({
+                ...prev,
+                yearLevel: nextYear,
+                courseAndYear: buildCombined(prev.course, nextYear),
+              }));
+            }}
+            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+          >
+            <option value="">Select year...</option>
+            {activePolicies.yearLevels.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-2.5 text-xs">
-      {/* Row 1 & 2: Room (when selectable), Name, Course & Year, Date, No. of Users */}
+      {/* Row 1 & 2: Room (when selectable), Name, Academic Labels, Date, No. of Users */}
       {rooms ? (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -424,21 +528,9 @@ export default function RoomBookingFormFields({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Course and Year *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. BSIT - 3rd Year"
-                value={formData.courseAndYear}
-                onChange={(e) => setFormData({ ...formData, courseAndYear: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-              />
-            </div>
+          {renderAcademicFields()}
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-slate-700">Date *</label>
@@ -490,7 +582,7 @@ export default function RoomBookingFormFields({
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <>
           <div>
             <label className="block font-semibold text-slate-700 mb-1">
               Name *
@@ -505,69 +597,59 @@ export default function RoomBookingFormFields({
             />
           </div>
 
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Course and Year *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. BSIT - 3rd Year"
-              value={formData.courseAndYear}
-              onChange={(e) => setFormData({ ...formData, courseAndYear: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-            />
-          </div>
+          {renderAcademicFields()}
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="font-semibold text-slate-700">Date *</label>
-              <button
-                type="button"
-                onClick={() => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold text-slate-700">Date *</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    manualTimeEditedRef.current = false;
+                    setFormData({ ...formData, date: getLocalDateString() });
+                  }}
+                  className="text-[10px] font-bold text-[#8B1515] hover:underline cursor-pointer"
+                >
+                  Today
+                </button>
+              </div>
+              <input
+                type="date"
+                required
+                value={formData.date}
+                onChange={(e) => {
                   manualTimeEditedRef.current = false;
-                  setFormData({ ...formData, date: getLocalDateString() });
+                  setFormData({ ...formData, date: e.target.value });
                 }}
-                className="text-[10px] font-bold text-[#8B1515] hover:underline cursor-pointer"
-              >
-                Today
-              </button>
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+              />
             </div>
-            <input
-              type="date"
-              required
-              value={formData.date}
-              onChange={(e) => {
-                manualTimeEditedRef.current = false;
-                setFormData({ ...formData, date: e.target.value });
-              }}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-            />
-          </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="font-semibold text-slate-700">No. of Users *</label>
-              <span className="text-[11px] text-slate-400">
-                {activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity} students
-              </span>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold text-slate-700">No. of Users *</label>
+                <span className="text-[11px] text-slate-400">
+                  {activePolicies.minRoomCapacity}–{activePolicies.maxRoomCapacity} students
+                </span>
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                placeholder="e.g. 5"
+                value={formData.attendeesCount}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    attendeesCount: e.target.value.replace(/\D/g, ''),
+                  })
+                }
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+              />
             </div>
-            <input
-              type="text"
-              inputMode="numeric"
-              required
-              placeholder="e.g. 5"
-              value={formData.attendeesCount}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  attendeesCount: e.target.value.replace(/\D/g, ''),
-                })
-              }
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-            />
           </div>
-        </div>
+        </>
       )}
 
       {/* Time of Use (Dynamic) */}

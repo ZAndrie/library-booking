@@ -5,6 +5,7 @@ import Laptop from '@/backend/models/Laptop';
 import '@/backend/models/User';
 import { getCurrentUser, hasPortalAccess } from '@/backend/auth/jwt';
 import { getEffectiveSystemSettings } from '@/backend/models/Setting';
+import { normalizeAcademicInfo } from '@/lib/policyUtils';
 
 export async function getLaptopLoans(req: NextRequest) {
   try {
@@ -100,6 +101,10 @@ export async function createLaptopLoan(req: NextRequest) {
       laptopId,
       borrowerName,
       borrowerId,
+      department,
+      course,
+      yearLevel,
+      courseAndYear,
       borrowerEmail,
       borrowerContact,
       dueAt,
@@ -109,7 +114,7 @@ export async function createLaptopLoan(req: NextRequest) {
 
     if (!laptopId || !borrowerName || !borrowerId || !dueAt) {
       return NextResponse.json(
-        { error: 'Laptop, Borrower Name, Borrower ID, and Due Date/Time are required.' },
+        { error: 'Laptop, Borrower Name, Student ID, and Return Time are required.' },
         { status: 400 }
       );
     }
@@ -124,7 +129,10 @@ export async function createLaptopLoan(req: NextRequest) {
 
     await connectToDatabase();
 
-    const laptop = await Laptop.findById(laptopId);
+    const [laptop, settings] = await Promise.all([
+      Laptop.findById(laptopId),
+      getEffectiveSystemSettings(),
+    ]);
     if (!laptop) {
       return NextResponse.json({ error: 'Laptop not found' }, { status: 404 });
     }
@@ -150,10 +158,21 @@ export async function createLaptopLoan(req: NextRequest) {
       );
     }
 
+    const normalizedAcademic = normalizeAcademicInfo(
+      { department, course, yearLevel, courseAndYear },
+      settings.courses,
+      settings.departments,
+      settings.yearLevels
+    );
+
     const loan = await LaptopLoan.create({
       laptopId: laptop._id,
       borrowerName: borrowerName.trim(),
       borrowerId: borrowerId.toUpperCase().trim(),
+      department: normalizedAcademic.department,
+      course: normalizedAcademic.course,
+      yearLevel: normalizedAcademic.yearLevel,
+      courseAndYear: normalizedAcademic.courseAndYear,
       borrowerEmail: borrowerEmail ? borrowerEmail.trim() : undefined,
       borrowerContact: borrowerContact ? borrowerContact.trim() : undefined,
       borrowedAt: new Date(),

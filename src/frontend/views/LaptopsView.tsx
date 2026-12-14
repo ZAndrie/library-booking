@@ -21,6 +21,7 @@ import {
   Check,
   Trash2,
   Edit2,
+  History,
 } from 'lucide-react';
 
 interface LaptopItem {
@@ -42,6 +43,10 @@ interface LaptopLoan {
   laptopId: LaptopItem;
   borrowerName: string;
   borrowerId: string;
+  department?: string;
+  course?: string;
+  yearLevel?: string;
+  courseAndYear?: string;
   borrowerEmail?: string;
   borrowerContact?: string;
   borrowedAt: string;
@@ -60,7 +65,7 @@ interface LaptopLoan {
 export default function LaptopsView() {
   const { toast } = useToast();
   const [currentUser, setCurrentUser] = useState<any>(() => getStoredClientUser());
-  const [activeTab, setActiveTab] = useState<'desk' | 'overdue' | 'inventory'>('desk');
+  const [activeTab, setActiveTab] = useState<'desk' | 'overdue' | 'archive' | 'inventory'>('desk');
   const [laptops, setLaptops] = useState<LaptopItem[]>([]);
   const [loans, setLoans] = useState<LaptopLoan[]>([]);
   const [policies, setPolicies] = useState<SystemPolicyData>(DEFAULT_SYSTEM_POLICIES);
@@ -74,6 +79,7 @@ export default function LaptopsView() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
+  const [archiveSearch, setArchiveSearch] = useState('');
   const [inventoryStatusFilter, setInventoryStatusFilter] = useState('all');
 
   // Lend Laptop Modal State
@@ -82,6 +88,9 @@ export default function LaptopsView() {
     laptopId: '',
     borrowerName: '',
     borrowerId: '',
+    department: '',
+    course: '',
+    yearLevel: '',
     borrowerEmail: '',
     borrowerContact: '',
     dueDate: new Date().toISOString().split('T')[0],
@@ -141,6 +150,8 @@ export default function LaptopsView() {
 
       if (tabParam === 'overdue') {
         setActiveTab('overdue');
+      } else if (tabParam === 'archive') {
+        setActiveTab('archive');
       } else if (tabParam === 'inventory') {
         setActiveTab('inventory');
       } else if (tabParam === 'desk') {
@@ -248,6 +259,13 @@ export default function LaptopsView() {
   const overdueLoans = loans.filter(
     (l) => l.status === 'active' && new Date(l.dueAt).getTime() + graceMs < nowMs
   );
+  const pastLoans = loans.filter((l) => l.status !== 'active');
+  const filteredPastLoans = pastLoans.filter((loan) => {
+    if (!archiveSearch.trim()) return true;
+    const q = archiveSearch.trim().toLowerCase();
+    const hay = `${loan.borrowerName} ${loan.borrowerId} ${loan.courseAndYear || ''} ${loan.department || ''} ${loan.laptopId?.assetTag || ''} ${loan.laptopId?.brand || ''} ${loan.laptopId?.model || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
 
   const filteredInventory = laptops.filter((item) => {
     const matchesSearch =
@@ -277,8 +295,9 @@ export default function LaptopsView() {
           laptopId: checkoutData.laptopId,
           borrowerName: checkoutData.borrowerName,
           borrowerId: checkoutData.borrowerId,
-          borrowerEmail: checkoutData.borrowerEmail || undefined,
-          borrowerContact: checkoutData.borrowerContact || undefined,
+          department: checkoutData.department || undefined,
+          course: checkoutData.course || undefined,
+          yearLevel: checkoutData.yearLevel || undefined,
           dueAt: dueDateTime.toISOString(),
           checkoutAccessories: checkoutData.checkoutAccessories,
           checkoutNotes: checkoutData.checkoutNotes || undefined,
@@ -297,6 +316,9 @@ export default function LaptopsView() {
           laptopId: '',
           borrowerName: '',
           borrowerId: '',
+          department: '',
+          course: '',
+          yearLevel: '',
           borrowerEmail: '',
           borrowerContact: '',
           dueDate: new Date().toISOString().split('T')[0],
@@ -498,6 +520,19 @@ export default function LaptopsView() {
 
           <button
             type="button"
+            onClick={() => setActiveTab('archive')}
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'archive'
+                ? 'border-[#8B1515] text-slate-950'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Previous Records ({pastLoans.length})</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('inventory')}
             className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'inventory'
@@ -599,6 +634,14 @@ export default function LaptopsView() {
                             <span className="text-slate-500">ID Number</span>
                             <span className="font-mono text-slate-800">{loan.borrowerId}</span>
                           </div>
+                          {(loan.courseAndYear || loan.department) && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-500">Course &amp; Dept</span>
+                              <span className="text-slate-800 font-medium">
+                                {[loan.courseAndYear, loan.department].filter(Boolean).join(' • ')}
+                              </span>
+                            </div>
+                          )}
                           {loan.borrowerContact && (
                             <div className="flex items-center justify-between">
                               <span className="text-slate-500">Phone</span>
@@ -749,7 +792,108 @@ export default function LaptopsView() {
           </div>
         )}
 
-        {/* Tab 3: All Laptops */}
+        {/* Tab 3: Previous Records */}
+        {activeTab === 'archive' && (
+          <div className="space-y-4">
+            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[200px] relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search returned loans by student, ID, course, or laptop..."
+                  value={archiveSearch}
+                  onChange={(e) => setArchiveSearch(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                />
+              </div>
+
+              <div className="text-xs text-slate-500 ml-auto tabular-nums">
+                {filteredPastLoans.length} {filteredPastLoans.length === 1 ? 'record' : 'records'}
+              </div>
+            </div>
+
+            {filteredPastLoans.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
+                <History className="w-7 h-7 text-slate-300 mx-auto mb-2" />
+                <p>No returned or previous laptop loans found.</p>
+              </div>
+            ) : (
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="py-3 px-4">Laptop</th>
+                        <th className="py-3 px-4">Student</th>
+                        <th className="py-3 px-4">Course &amp; Department</th>
+                        <th className="py-3 px-4">Borrowed / Returned</th>
+                        <th className="py-3 px-4">Condition</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredPastLoans.map((loan) => (
+                        <tr key={loan._id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-slate-950 font-mono">
+                              {loan.laptopId?.assetTag || 'Laptop'}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {loan.laptopId?.brand} {loan.laptopId?.model}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-medium text-slate-900">{loan.borrowerName}</div>
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              {loan.borrowerId}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">
+                            {[loan.courseAndYear, loan.department].filter(Boolean).join(' • ') || '—'}
+                          </td>
+                          <td className="py-3 px-4 tabular-nums">
+                            <div className="text-slate-800">
+                              Out:{' '}
+                              {new Date(loan.borrowedAt).toLocaleString([], {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              In:{' '}
+                              {loan.returnedAt
+                                ? new Date(loan.returnedAt).toLocaleString([], {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
+                                : loan.status}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`text-[11px] font-medium px-2 py-0.5 rounded-md capitalize ${
+                                loan.returnCondition === 'damaged'
+                                  ? 'bg-rose-50 text-[#8B1515]'
+                                  : 'bg-emerald-50 text-emerald-700'
+                              }`}
+                            >
+                              {loan.returnCondition || loan.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 4: All Laptops */}
         {activeTab === 'inventory' && (
           <div className="space-y-4">
             <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center gap-3">
@@ -978,6 +1122,90 @@ export default function LaptopsView() {
                     }
                     className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Department
+                  </label>
+                  <select
+                    value={checkoutData.department}
+                    onChange={(e) => {
+                      const nextDept = e.target.value;
+                      const currentCourseObj = policies.courses.find(
+                        (c) => c.code === checkoutData.course
+                      );
+                      const keepCourse =
+                        !nextDept || !currentCourseObj || currentCourseObj.department === nextDept;
+                      setCheckoutData({
+                        ...checkoutData,
+                        department: nextDept,
+                        course: keepCourse ? checkoutData.course : '',
+                      });
+                    }}
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  >
+                    <option value="">All Departments</option>
+                    {policies.departments.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.code} — {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Course / Program *
+                  </label>
+                  <select
+                    required
+                    value={checkoutData.course}
+                    onChange={(e) => {
+                      const nextCourse = e.target.value;
+                      const matched = policies.courses.find((c) => c.code === nextCourse);
+                      setCheckoutData({
+                        ...checkoutData,
+                        course: nextCourse,
+                        department: matched ? matched.department : checkoutData.department,
+                      });
+                    }}
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  >
+                    <option value="">Select course...</option>
+                    {policies.courses
+                      .filter(
+                        (c) => !checkoutData.department || c.department === checkoutData.department
+                      )
+                      .map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} ({c.department})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Year Level *
+                  </label>
+                  <select
+                    required
+                    value={checkoutData.yearLevel}
+                    onChange={(e) =>
+                      setCheckoutData({ ...checkoutData, yearLevel: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+                  >
+                    <option value="">Select year...</option>
+                    {policies.yearLevels.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

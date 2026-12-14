@@ -1,14 +1,41 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { invalidateClientPolicies } from '@/lib/clientDataCache';
+import {
+  fetchClientUser,
+  getStoredClientUser,
+  invalidateClientPolicies,
+} from '@/lib/clientDataCache';
+import {
+  AcademicDepartmentItem,
+  CourseProgramItem,
+  DEFAULT_ACADEMIC_COURSES,
+  DEFAULT_ACADEMIC_DEPARTMENTS,
+  DEFAULT_YEAR_LEVELS,
+} from '@/lib/policyUtils';
 import { useToast } from '@/frontend/components/ToastProvider';
-import { Save, AlertCircle, Loader2, Clock, Users } from 'lucide-react';
+import {
+  Save,
+  AlertCircle,
+  Loader2,
+  Clock,
+  Users,
+  GraduationCap,
+  Building2,
+  BookOpen,
+  Layers,
+  Plus,
+  Trash2,
+  Sliders,
+} from 'lucide-react';
 
 export default function AdminSettingsView() {
   const { toast } = useToast();
+  const [currentUser, setCurrentUser] = useState<any>(() => getStoredClientUser());
+  const [activeTab, setActiveTab] = useState<'rules' | 'labels'>('rules');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingLabels, setSavingLabels] = useState(false);
   const [error, setError] = useState('');
 
   const [formData, setFormData] = useState({
@@ -20,7 +47,34 @@ export default function AdminSettingsView() {
     overdueGraceMinutes: '15',
   });
 
+  const [departments, setDepartments] = useState<AcademicDepartmentItem[]>(
+    DEFAULT_ACADEMIC_DEPARTMENTS
+  );
+  const [courses, setCourses] = useState<CourseProgramItem[]>(DEFAULT_ACADEMIC_COURSES);
+  const [yearLevels, setYearLevels] = useState<string[]>(DEFAULT_YEAR_LEVELS);
+
+  // Add item inputs
+  const [newDeptCode, setNewDeptCode] = useState('');
+  const [newDeptName, setNewDeptName] = useState('');
+  const [newCourseCode, setNewCourseCode] = useState('');
+  const [newCourseName, setNewCourseName] = useState('');
+  const [newCourseDept, setNewCourseDept] = useState('');
+  const [newYearLevel, setNewYearLevel] = useState('');
+  const [courseDeptFilter, setCourseDeptFilter] = useState('all');
+
+  const isSuperAdmin = currentUser?.role === 'super_admin';
+
   useEffect(() => {
+    fetchClientUser()
+      .then((u) => {
+        if (u) {
+          setCurrentUser(u);
+          if (u.role !== 'super_admin') {
+            setActiveTab('labels');
+          }
+        }
+      })
+      .catch(() => {});
     fetchSettings();
   }, []);
 
@@ -40,6 +94,18 @@ export default function AdminSettingsView() {
           operatingHoursEnd: data.setting.operatingHoursEnd || '17:00',
           overdueGraceMinutes: String(data.setting.overdueGraceMinutes ?? 15),
         });
+        if (Array.isArray(data.setting.departments) && data.setting.departments.length > 0) {
+          setDepartments(data.setting.departments);
+          setNewCourseDept(data.setting.departments[0].code);
+        } else {
+          setNewCourseDept(DEFAULT_ACADEMIC_DEPARTMENTS[0].code);
+        }
+        if (Array.isArray(data.setting.courses) && data.setting.courses.length > 0) {
+          setCourses(data.setting.courses);
+        }
+        if (Array.isArray(data.setting.yearLevels) && data.setting.yearLevels.length > 0) {
+          setYearLevels(data.setting.yearLevels);
+        }
       }
     } catch (err: any) {
       setError(err.message);
@@ -48,7 +114,7 @@ export default function AdminSettingsView() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmitRules = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setSaving(true);
@@ -93,13 +159,151 @@ export default function AdminSettingsView() {
     }
   };
 
+  const handleSaveLabels = async () => {
+    try {
+      setSavingLabels(true);
+      setError('');
+      if (departments.length === 0 || courses.length === 0 || yearLevels.length === 0) {
+        throw new Error('Please keep at least one department, course, and year level.');
+      }
+
+      const res = await fetch('/api/admin/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          departments,
+          courses,
+          yearLevels,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save academic labels');
+      invalidateClientPolicies();
+      toast.success(
+        'Departments, courses, and year levels saved as unified labels across all forms and reports.',
+        'Academic Labels Saved'
+      );
+    } catch (err: any) {
+      setError(err.message);
+      toast.error(err.message || 'Could not save academic labels');
+    } finally {
+      setSavingLabels(false);
+    }
+  };
+
+  const handleAddDepartment = () => {
+    const code = newDeptCode.trim().toUpperCase();
+    const name = newDeptName.trim();
+    if (!code || !name) {
+      toast.warning('Enter both Department Code and Department Name.');
+      return;
+    }
+    if (departments.some((d) => d.code.toUpperCase() === code)) {
+      toast.warning(`Department ${code} already exists.`);
+      return;
+    }
+    const next = [...departments, { code, name }];
+    setDepartments(next);
+    if (!newCourseDept) setNewCourseDept(code);
+    setNewDeptCode('');
+    setNewDeptName('');
+  };
+
+  const handleRemoveDepartment = (code: string) => {
+    if (departments.length <= 1) {
+      toast.warning('At least one College Department must remain.');
+      return;
+    }
+    setDepartments((prev) => prev.filter((d) => d.code !== code));
+  };
+
+  const handleAddCourse = () => {
+    const code = newCourseCode.trim().toUpperCase();
+    const name = newCourseName.trim();
+    const department = (newCourseDept || departments[0]?.code || '').trim().toUpperCase();
+    if (!code || !name || !department) {
+      toast.warning('Enter Course Code, Course Name, and choose a Department.');
+      return;
+    }
+    if (courses.some((c) => c.code.toUpperCase() === code)) {
+      toast.warning(`Course ${code} already exists.`);
+      return;
+    }
+    setCourses((prev) => [...prev, { code, name, department }]);
+    setNewCourseCode('');
+    setNewCourseName('');
+  };
+
+  const handleRemoveCourse = (code: string) => {
+    if (courses.length <= 1) {
+      toast.warning('At least one Course / Program must remain.');
+      return;
+    }
+    setCourses((prev) => prev.filter((c) => c.code !== code));
+  };
+
+  const handleAddYearLevel = () => {
+    const label = newYearLevel.trim();
+    if (!label) return;
+    if (yearLevels.some((y) => y.toLowerCase() === label.toLowerCase())) {
+      toast.warning(`${label} is already listed.`);
+      return;
+    }
+    setYearLevels((prev) => [...prev, label]);
+    setNewYearLevel('');
+  };
+
+  const handleRemoveYearLevel = (label: string) => {
+    if (yearLevels.length <= 1) {
+      toast.warning('At least one Year Level must remain.');
+      return;
+    }
+    setYearLevels((prev) => prev.filter((y) => y !== label));
+  };
+
+  const visibleCourses =
+    courseDeptFilter === 'all'
+      ? courses
+      : courses.filter((c) => c.department === courseDeptFilter);
+
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-950">Library Rules</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-950">Library Settings</h1>
         <p className="text-xs text-slate-500 mt-1">
-          Set group size limits, booking lengths, and open hours for the library.
+          Configure library desk rules and unified labels for college departments, courses, and year levels.
         </p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex border-b border-slate-200 gap-6 overflow-x-auto">
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('rules')}
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'rules'
+                ? 'border-[#8B1515] text-slate-950'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            <span>Library Rules</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('labels')}
+          className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            activeTab === 'labels'
+              ? 'border-[#8B1515] text-slate-950'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <GraduationCap className="w-3.5 h-3.5" />
+          <span>Departments, Courses &amp; Year Levels</span>
+        </button>
       </div>
 
       {error && (
@@ -112,10 +316,10 @@ export default function AdminSettingsView() {
       {loading ? (
         <div className="py-12 flex flex-col items-center justify-center text-xs text-slate-500">
           <Loader2 className="w-5 h-5 animate-spin text-[#8B1515] mb-2" />
-          <span>Loading library rules...</span>
+          <span>Loading library settings...</span>
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
+      ) : activeTab === 'rules' && isSuperAdmin ? (
+        <form onSubmit={handleSubmitRules} className="space-y-5">
           {/* Discussion Room Group Size */}
           <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -273,6 +477,239 @@ export default function AdminSettingsView() {
             </button>
           </div>
         </form>
+      ) : (
+        <div className="space-y-5">
+          {/* College Departments */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <Building2 className="w-4 h-4 text-[#8B1515]" />
+              <div>
+                <h3 className="font-semibold text-sm text-slate-950">
+                  College Departments ({departments.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Unified college departments used to group courses and reports.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+              <input
+                type="text"
+                placeholder="Code (e.g. CCIS)"
+                value={newDeptCode}
+                onChange={(e) => setNewDeptCode(e.target.value.toUpperCase())}
+                className="sm:col-span-3 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              />
+              <input
+                type="text"
+                placeholder="Department Name (e.g. College of Computing...)"
+                value={newDeptName}
+                onChange={(e) => setNewDeptName(e.target.value)}
+                className="sm:col-span-7 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              />
+              <button
+                type="button"
+                onClick={handleAddDepartment}
+                className="sm:col-span-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add</span>
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-lg overflow-hidden">
+              {departments.map((dept) => (
+                <div
+                  key={dept.code}
+                  className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50/70 text-xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-mono font-semibold px-2 py-0.5 rounded bg-rose-50 text-[#8B1515] border border-rose-200/70 shrink-0">
+                      {dept.code}
+                    </span>
+                    <span className="text-slate-800 font-medium truncate">{dept.name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveDepartment(dept.code)}
+                    aria-label={`Remove ${dept.code}`}
+                    className="p-1 text-slate-400 hover:text-[#8B1515] rounded cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Courses / Programs */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <BookOpen className="w-4 h-4 text-[#8B1515]" />
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-950">
+                    Courses / Programs ({courses.length})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Each course is linked to a department for standardized selection and reports.
+                  </p>
+                </div>
+              </div>
+
+              <select
+                value={courseDeptFilter}
+                onChange={(e) => setCourseDeptFilter(e.target.value)}
+                className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              >
+                <option value="all">All Departments</option>
+                {departments.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+              <input
+                type="text"
+                placeholder="Code (e.g. BSIT)"
+                value={newCourseCode}
+                onChange={(e) => setNewCourseCode(e.target.value.toUpperCase())}
+                className="sm:col-span-2 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              />
+              <input
+                type="text"
+                placeholder="Program Name (e.g. BS Information Technology)"
+                value={newCourseName}
+                onChange={(e) => setNewCourseName(e.target.value)}
+                className="sm:col-span-5 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              />
+              <select
+                value={newCourseDept}
+                onChange={(e) => setNewCourseDept(e.target.value)}
+                className="sm:col-span-3 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              >
+                {departments.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.code} — {d.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleAddCourse}
+                className="sm:col-span-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add</span>
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
+              {visibleCourses.map((course) => (
+                <div
+                  key={course.code}
+                  className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50/70 text-xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-900 shrink-0">
+                      {course.code}
+                    </span>
+                    <span className="text-slate-800 font-medium truncate">{course.name}</span>
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-rose-50 text-[#8B1515] font-medium shrink-0">
+                      {course.department}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCourse(course.code)}
+                    aria-label={`Remove ${course.code}`}
+                    className="p-1 text-slate-400 hover:text-[#8B1515] rounded cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Year Levels */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <Layers className="w-4 h-4 text-[#8B1515]" />
+              <div>
+                <h3 className="font-semibold text-sm text-slate-950">
+                  Year Levels ({yearLevels.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Standard year level options shown on booking and laptop lending forms.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5 text-xs">
+              <input
+                type="text"
+                placeholder="Add year level (e.g. 1st Year, Senior High, Graduate)"
+                value={newYearLevel}
+                onChange={(e) => setNewYearLevel(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddYearLevel();
+                  }
+                }}
+                className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+              />
+              <button
+                type="button"
+                onClick={handleAddYearLevel}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Year Level</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {yearLevels.map((level) => (
+                <span
+                  key={level}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 text-xs font-medium"
+                >
+                  <span>{level}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveYearLevel(level)}
+                    aria-label={`Remove ${level}`}
+                    className="text-slate-400 hover:text-[#8B1515] cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleSaveLabels}
+              disabled={savingLabels}
+              className="px-5 py-2.5 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {savingLabels ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>Save Academic Labels</span>
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

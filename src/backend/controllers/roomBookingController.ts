@@ -5,7 +5,12 @@ import Room from '@/backend/models/Room';
 import '@/backend/models/User';
 import { getCurrentUser, hasPortalAccess } from '@/backend/auth/jwt';
 import { getEffectiveSystemSettings } from '@/backend/models/Setting';
-import { formatTime12h, getManilaDayBounds, getManilaTimeHHMM } from '@/lib/policyUtils';
+import {
+  formatTime12h,
+  getManilaDayBounds,
+  getManilaTimeHHMM,
+  normalizeAcademicInfo,
+} from '@/lib/policyUtils';
 
 export async function getRoomBookings(req: NextRequest) {
   try {
@@ -92,6 +97,9 @@ export async function createRoomBooking(req: NextRequest) {
       roomId,
       borrowerName,
       borrowerId,
+      department,
+      course,
+      yearLevel,
       courseAndYear,
       borrowerEmail,
       borrowerContact,
@@ -109,7 +117,14 @@ export async function createRoomBooking(req: NextRequest) {
     const resolvedPurpose =
       (purpose && String(purpose).trim()) || normalizedPurposes.join(', ');
 
-    if (!roomId || !borrowerName || !startTime || !endTime || !resolvedPurpose || (!courseAndYear && !borrowerId)) {
+    if (
+      !roomId ||
+      !borrowerName ||
+      !startTime ||
+      !endTime ||
+      !resolvedPurpose ||
+      (!course && !courseAndYear && !borrowerId)
+    ) {
       return NextResponse.json(
         { error: 'Room, Name, Course and Year, Date, Time of Use, and Purpose are required.' },
         { status: 400 }
@@ -216,11 +231,21 @@ export async function createRoomBooking(req: NextRequest) {
       );
     }
 
+    const normalizedAcademic = normalizeAcademicInfo(
+      { department, course, yearLevel, courseAndYear },
+      settings.courses,
+      settings.departments,
+      settings.yearLevels
+    );
+
     const booking = await RoomBooking.create({
       roomId: room._id,
       borrowerName: borrowerName.trim(),
       borrowerId: borrowerId ? String(borrowerId).toUpperCase().trim() : '',
-      courseAndYear: courseAndYear ? String(courseAndYear).trim() : '',
+      department: normalizedAcademic.department,
+      course: normalizedAcademic.course,
+      yearLevel: normalizedAcademic.yearLevel,
+      courseAndYear: normalizedAcademic.courseAndYear,
       borrowerEmail: borrowerEmail ? borrowerEmail.trim() : '',
       borrowerContact: borrowerContact ? borrowerContact.trim() : '',
       startTime: start,
