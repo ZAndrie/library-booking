@@ -34,6 +34,8 @@ interface AvailabilityRoom {
   isAvailable: boolean;
   availabilityState: 'available' | 'occupied' | 'maintenance' | 'closed';
   statusLabel: string;
+  nextAvailableAt?: string | null;
+  nextAvailableLabel?: string | null;
 }
 
 interface AvailabilityLaptop {
@@ -46,6 +48,8 @@ interface AvailabilityLaptop {
   status: string;
   isAvailable: boolean;
   statusLabel: string;
+  nextAvailableAt?: string | null;
+  nextAvailableLabel?: string | null;
   location: string;
   accessoriesIncluded: string[];
 }
@@ -62,7 +66,6 @@ interface AvailabilityCounts {
 
 export default function LandingView() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'rooms' | 'laptops'>('rooms');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rooms, setRooms] = useState<AvailabilityRoom[]>([]);
   const [laptops, setLaptops] = useState<AvailabilityLaptop[]>([]);
@@ -169,8 +172,11 @@ export default function LandingView() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-slate-600">
-            <a href="#availability" className="hover:text-slate-950 transition-colors">
-              Availability
+            <a href="#rooms" className="hover:text-slate-950 transition-colors">
+              Discussion Rooms
+            </a>
+            <a href="#laptops" className="hover:text-slate-950 transition-colors">
+              Laptops
             </a>
             <a href="#guidelines" className="hover:text-slate-950 transition-colors">
               Hours &amp; Rules
@@ -201,11 +207,18 @@ export default function LandingView() {
         {mobileMenuOpen && (
           <div className="md:hidden bg-white border-t border-slate-200 px-4 py-3 space-y-2.5">
             <a
-              href="#availability"
+              href="#rooms"
               onClick={() => setMobileMenuOpen(false)}
               className="block text-sm font-medium text-slate-700 py-1"
             >
-              Availability
+              Discussion Rooms
+            </a>
+            <a
+              href="#laptops"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-sm font-medium text-slate-700 py-1"
+            >
+              Laptops
             </a>
             <a
               href="#guidelines"
@@ -263,7 +276,6 @@ export default function LandingView() {
             </p>
           </div>
 
-          {/* Clean Live Summary Strip */}
           <div className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-3 text-center">
             <div className="bg-black/25 backdrop-blur-sm border border-white/15 rounded-lg px-4 py-3.5">
               <div className="text-xs text-rose-100/75">Rooms Open Now</div>
@@ -302,58 +314,32 @@ export default function LandingView() {
         </div>
       </section>
 
-      {/* Availability Section */}
+      {/* Live Availability (Both Sections Visible Together — No Tabs) */}
       <section id="availability" className="py-12 sm:py-16">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight text-slate-950">
-                Available Right Now
-              </h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Updated automatically every 30 seconds. Book or borrow in person at the library desk.
-              </p>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
+          {/* Discussion Rooms Section */}
+          <div id="rooms" className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200/80 flex items-center justify-center text-[#8B1515]">
+                  <DoorOpen className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight text-slate-950">
+                    Discussion Rooms
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Updates automatically every 30 seconds. Book in person at the desk.
+                  </p>
+                </div>
+              </div>
+              {counts && (
+                <div className="text-xs font-medium text-slate-600 tabular-nums">
+                  {counts.availableRooms} of {counts.totalRooms} available right now
+                </div>
+              )}
             </div>
 
-            <div className="inline-flex p-1 bg-slate-200/70 rounded-lg self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setActiveTab('rooms')}
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'rooms'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <DoorOpen className="w-3.5 h-3.5 text-[#8B1515]" />
-                <span>Discussion Rooms</span>
-                {counts && (
-                  <span className="text-[11px] text-slate-500 tabular-nums">
-                    ({counts.availableRooms}/{counts.totalRooms})
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('laptops')}
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'laptops'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Laptop className="w-3.5 h-3.5 text-[#8B1515]" />
-                <span>Laptops</span>
-                {counts && (
-                  <span className="text-[11px] text-slate-500 tabular-nums">
-                    ({counts.availableLaptops}/{counts.totalLaptops})
-                  </span>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {activeTab === 'rooms' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {rooms.length === 0 ? (
                 <div className="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
@@ -364,79 +350,120 @@ export default function LandingView() {
                   </p>
                 </div>
               ) : (
-                rooms.map((room) => (
-                  <div
-                    key={room._id || room.roomNumber}
-                    className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-5"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="text-base font-semibold text-slate-950">{room.name}</h3>
-                          <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>{room.location || '2nd Floor, Norbert Building'}</span>
-                          </p>
-                        </div>
-                        <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                          {room.roomNumber}
-                        </span>
-                      </div>
+                rooms.map((room) => {
+                  const maxCap = room.capacity || policies.maxRoomCapacity;
+                  const capLabel =
+                    policies.minRoomCapacity >= maxCap
+                      ? `${maxCap} students`
+                      : `${policies.minRoomCapacity} to ${maxCap} students`;
 
-                      <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2.5 text-xs text-slate-600">
-                        <div className="flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5 text-slate-400" />
-                          <span>
-                            Capacity:{' '}
-                            <strong className="text-slate-900">
-                              {policies.minRoomCapacity} to {room.capacity || policies.maxRoomCapacity} students
-                            </strong>
+                  return (
+                    <div
+                      key={room._id || room.roomNumber}
+                      className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-5"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-base font-semibold text-slate-950">{room.name}</h3>
+                            <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>{room.location || '2nd Floor, Norbert Building'}</span>
+                            </p>
+                          </div>
+                          <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
+                            {room.roomNumber}
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap gap-1.5">
-                          {(room.facilities || ['Tables & Chairs']).map((fac, idx) => (
-                            <span
-                              key={idx}
-                              className="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded"
-                            >
-                              {fac}
+                        <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2.5 text-xs text-slate-600">
+                          <div className="flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-slate-400" />
+                            <span>
+                              Capacity: <strong className="text-slate-900">{capLabel}</strong>
                             </span>
-                          ))}
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            {(room.facilities || ['Tables & Chairs']).map((fac, idx) => (
+                              <span
+                                key={idx}
+                                className="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded"
+                              >
+                                {fac}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                      {room.isAvailable ? (
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                          Available now
-                        </span>
-                      ) : room.availabilityState === 'occupied' ? (
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
-                          <span className="w-2 h-2 rounded-full bg-amber-500" />
-                          Currently in use
-                        </span>
-                      ) : room.availabilityState === 'maintenance' ? (
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
-                          <span className="w-2 h-2 rounded-full bg-rose-500" />
-                          Under maintenance
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
-                          <span className="w-2 h-2 rounded-full bg-slate-400" />
-                          Closed
-                        </span>
-                      )}
-
-                      <span className="text-[11px] text-slate-400">Book at counter</span>
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                        {room.isAvailable ? (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                              Available now
+                            </span>
+                            <span className="text-[11px] text-slate-500 tabular-nums">
+                              {room.nextAvailableLabel || 'Book at counter'}
+                            </span>
+                          </>
+                        ) : room.availabilityState === 'occupied' ? (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700 shrink-0">
+                              <span className="w-2 h-2 rounded-full bg-amber-500" />
+                              In use
+                            </span>
+                            <span className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded tabular-nums text-right">
+                              {room.nextAvailableLabel || 'Booked'}
+                            </span>
+                          </>
+                        ) : room.availabilityState === 'maintenance' ? (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
+                              <span className="w-2 h-2 rounded-full bg-rose-500" />
+                              Under maintenance
+                            </span>
+                            <span className="text-[11px] text-slate-400">Unavailable</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
+                              <span className="w-2 h-2 rounded-full bg-slate-400" />
+                              Closed
+                            </span>
+                            <span className="text-[11px] text-slate-400">Unavailable</span>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
-          ) : (
+          </div>
+
+          {/* Laptops Section */}
+          <div id="laptops" className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200/80 flex items-center justify-center text-[#8B1515]">
+                  <Laptop className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight text-slate-950">Laptops</h2>
+                  <p className="text-xs text-slate-500">
+                    Available units and expected return times for laptops currently borrowed.
+                  </p>
+                </div>
+              </div>
+              {counts && (
+                <div className="text-xs font-medium text-slate-600 tabular-nums">
+                  {counts.availableLaptops} of {counts.totalLaptops} available right now
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {laptops.length === 0 ? (
                 <div className="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
@@ -480,31 +507,40 @@ export default function LandingView() {
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                       {lap.isAvailable ? (
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                          Available to borrow
-                        </span>
+                        <>
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                            Available now
+                          </span>
+                          <span className="text-[11px] text-slate-500">Borrow at counter</span>
+                        </>
                       ) : lap.status === 'borrowed' ? (
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
-                          <span className="w-2 h-2 rounded-full bg-amber-500" />
-                          Borrowed
-                        </span>
+                        <>
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700 shrink-0">
+                            <span className="w-2 h-2 rounded-full bg-amber-500" />
+                            In use
+                          </span>
+                          <span className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded tabular-nums text-right">
+                            {lap.nextAvailableLabel || 'Check desk for return time'}
+                          </span>
+                        </>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 font-medium text-rose-700">
-                          <span className="w-2 h-2 rounded-full bg-rose-500" />
-                          Under maintenance
-                        </span>
+                        <>
+                          <span className="inline-flex items-center gap-1.5 font-medium text-rose-700">
+                            <span className="w-2 h-2 rounded-full bg-rose-500" />
+                            {lap.statusLabel || 'Under maintenance'}
+                          </span>
+                          <span className="text-[11px] text-slate-400">Unavailable</span>
+                        </>
                       )}
-
-                      <span className="text-[11px] text-slate-400">Borrow at counter</span>
                     </div>
                   </div>
                 ))
               )}
             </div>
-          )}
+          </div>
         </div>
       </section>
 
