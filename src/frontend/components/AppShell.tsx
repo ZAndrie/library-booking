@@ -589,7 +589,7 @@ export default function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {isUnauthorizedStaffRoute ? (
             <div className="py-16 text-center text-xs text-slate-500">
               Taking you to your desk...

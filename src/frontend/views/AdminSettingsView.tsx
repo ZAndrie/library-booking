@@ -267,12 +267,14 @@ export default function AdminSettingsView() {
       : courses.filter((c) => c.department === courseDeptFilter);
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-950">Library Settings</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Configure library desk rules and unified labels for college departments, courses, and year levels.
-        </p>
+    <div className="w-full space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-950">Library Settings</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Configure library desk rules and unified student directory labels.
+          </p>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -302,7 +304,7 @@ export default function AdminSettingsView() {
           }`}
         >
           <GraduationCap className="w-3.5 h-3.5" />
-          <span>Departments, Courses &amp; Year Levels</span>
+          <span>Academic Directory</span>
         </button>
       </div>
 
@@ -320,148 +322,150 @@ export default function AdminSettingsView() {
         </div>
       ) : activeTab === 'rules' && isSuperAdmin ? (
         <form onSubmit={handleSubmitRules} className="space-y-5">
-          {/* Discussion Room Group Size */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Users className="w-4 h-4 text-[#8B1515]" />
-              <div>
-                <h3 className="font-semibold text-sm text-slate-950">
-                  Discussion Room Group Size
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Minimum and maximum number of students allowed per room booking.
-                </p>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Discussion Room Group Size */}
+            <div className="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                <Users className="w-4 h-4 text-[#8B1515]" />
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-950">
+                    Discussion Room Group Size
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Minimum and maximum students allowed per room booking.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Minimum Students
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={formData.minRoomCapacity}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        minRoomCapacity: e.target.value.replace(/\D/g, ''),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 3 students</span>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Maximum Students
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={formData.maxRoomCapacity}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        maxRoomCapacity: e.target.value.replace(/\D/g, ''),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 15 students</span>
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Minimum Students
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={formData.minRoomCapacity}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      minRoomCapacity: e.target.value.replace(/\D/g, ''),
-                    })
-                  }
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                />
-                <span className="text-[11px] text-slate-400 mt-1 block">Default: 3 students</span>
+            {/* Hours & Time Limits */}
+            <div className="lg:col-span-7 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                <Clock className="w-4 h-4 text-[#8B1515]" />
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-950">
+                    Hours &amp; Time Limits
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Booking length, library open/close times, and late laptop grace period.
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Maximum Students
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={formData.maxRoomCapacity}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      maxRoomCapacity: e.target.value.replace(/\D/g, ''),
-                    })
-                  }
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                />
-                <span className="text-[11px] text-slate-400 mt-1 block">Default: 15 students</span>
-              </div>
-            </div>
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Max Hours per Room Booking
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={formData.maxSlotDurationHours}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        maxSlotDurationHours: e.target.value.replace(/\D/g, ''),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 2 hours</span>
+                </div>
 
-          {/* Hours & Time Limits */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Clock className="w-4 h-4 text-[#8B1515]" />
-              <div>
-                <h3 className="font-semibold text-sm text-slate-950">
-                  Hours &amp; Time Limits
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Booking length, library open/close times, and late laptop grace period.
-                </p>
-              </div>
-            </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Late Return Grace Time (Minutes)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={formData.overdueGraceMinutes}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        overdueGraceMinutes: e.target.value.replace(/\D/g, ''),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 15 minutes</span>
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Max Hours per Room Booking
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={formData.maxSlotDurationHours}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      maxSlotDurationHours: e.target.value.replace(/\D/g, ''),
-                    })
-                  }
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                />
-                <span className="text-[11px] text-slate-400 mt-1 block">Default: 2 hours</span>
-              </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Opening Time (Mon–Fri)
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={formData.operatingHoursStart}
+                    onChange={(e) =>
+                      setFormData({ ...formData, operatingHoursStart: e.target.value })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 8:00 AM</span>
+                </div>
 
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Late Return Grace Time (Minutes)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={formData.overdueGraceMinutes}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      overdueGraceMinutes: e.target.value.replace(/\D/g, ''),
-                    })
-                  }
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                />
-                <span className="text-[11px] text-slate-400 mt-1 block">Default: 15 minutes</span>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Opening Time (Mon–Fri)
-                </label>
-                <input
-                  type="time"
-                  required
-                  value={formData.operatingHoursStart}
-                  onChange={(e) =>
-                    setFormData({ ...formData, operatingHoursStart: e.target.value })
-                  }
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                />
-                <span className="text-[11px] text-slate-400 mt-1 block">Default: 8:00 AM</span>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Closing Time (Mon–Fri)
-                </label>
-                <input
-                  type="time"
-                  required
-                  value={formData.operatingHoursEnd}
-                  onChange={(e) =>
-                    setFormData({ ...formData, operatingHoursEnd: e.target.value })
-                  }
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                />
-                <span className="text-[11px] text-slate-400 mt-1 block">Default: 5:00 PM</span>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Closing Time (Mon–Fri)
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={formData.operatingHoursEnd}
+                    onChange={(e) =>
+                      setFormData({ ...formData, operatingHoursEnd: e.target.value })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 5:00 PM</span>
+                </div>
               </div>
             </div>
           </div>
@@ -479,218 +483,223 @@ export default function AdminSettingsView() {
         </form>
       ) : (
         <div className="space-y-5">
-          {/* College Departments */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Building2 className="w-4 h-4 text-[#8B1515]" />
-              <div>
-                <h3 className="font-semibold text-sm text-slate-950">
-                  College Departments ({departments.length})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Unified college departments used to group courses and reports.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
-              <input
-                type="text"
-                placeholder="Code (e.g. CCIS)"
-                value={newDeptCode}
-                onChange={(e) => setNewDeptCode(e.target.value.toUpperCase())}
-                className="sm:col-span-3 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-              />
-              <input
-                type="text"
-                placeholder="Department Name (e.g. College of Computing...)"
-                value={newDeptName}
-                onChange={(e) => setNewDeptName(e.target.value)}
-                className="sm:col-span-7 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-              />
-              <button
-                type="button"
-                onClick={handleAddDepartment}
-                className="sm:col-span-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add</span>
-              </button>
-            </div>
-
-            <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-lg overflow-hidden">
-              {departments.map((dept) => (
-                <div
-                  key={dept.code}
-                  className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50/70 text-xs"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="font-mono font-semibold px-2 py-0.5 rounded bg-rose-50 text-[#8B1515] border border-rose-200/70 shrink-0">
-                      {dept.code}
-                    </span>
-                    <span className="text-slate-800 font-medium truncate">{dept.name}</span>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left Column: College Departments + Year Levels */}
+            <div className="lg:col-span-5 space-y-5">
+              {/* College Departments */}
+              <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+                <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                  <Building2 className="w-4 h-4 text-[#8B1515]" />
+                  <div>
+                    <h3 className="font-semibold text-sm text-slate-950">
+                      College Departments ({departments.length})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Departments used to group programs and reports.
+                    </p>
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                  <input
+                    type="text"
+                    placeholder="Code (e.g. CCIS)"
+                    value={newDeptCode}
+                    onChange={(e) => setNewDeptCode(e.target.value.toUpperCase())}
+                    className="sm:col-span-4 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Department Name"
+                    value={newDeptName}
+                    onChange={(e) => setNewDeptName(e.target.value)}
+                    className="sm:col-span-5 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
                   <button
                     type="button"
-                    onClick={() => handleRemoveDepartment(dept.code)}
-                    aria-label={`Remove ${dept.code}`}
-                    className="p-1 text-slate-400 hover:text-[#8B1515] rounded cursor-pointer shrink-0"
+                    onClick={handleAddDepartment}
+                    className="sm:col-span-3 px-2.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
                   </button>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          {/* Courses / Programs */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <BookOpen className="w-4 h-4 text-[#8B1515]" />
-                <div>
-                  <h3 className="font-semibold text-sm text-slate-950">
-                    Courses / Programs ({courses.length})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Each course is linked to a department for standardized selection and reports.
-                  </p>
+                <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-lg overflow-hidden max-h-60 overflow-y-auto">
+                  {departments.map((dept) => (
+                    <div
+                      key={dept.code}
+                      className="px-3 py-2 flex items-center justify-between gap-2.5 bg-white hover:bg-slate-50/70 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-[#8B1515] border border-rose-200/70 shrink-0 text-[11px]">
+                          {dept.code}
+                        </span>
+                        <span className="text-slate-800 font-medium truncate">{dept.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDepartment(dept.code)}
+                        aria-label={`Remove ${dept.code}`}
+                        className="p-1 text-slate-400 hover:text-[#8B1515] rounded cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              <select
-                value={courseDeptFilter}
-                onChange={(e) => setCourseDeptFilter(e.target.value)}
-                className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-              >
-                <option value="all">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {d.code}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
-              <input
-                type="text"
-                placeholder="Code (e.g. BSIT)"
-                value={newCourseCode}
-                onChange={(e) => setNewCourseCode(e.target.value.toUpperCase())}
-                className="sm:col-span-2 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-              />
-              <input
-                type="text"
-                placeholder="Program Name (e.g. BS Information Technology)"
-                value={newCourseName}
-                onChange={(e) => setNewCourseName(e.target.value)}
-                className="sm:col-span-5 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-              />
-              <select
-                value={newCourseDept}
-                onChange={(e) => setNewCourseDept(e.target.value)}
-                className="sm:col-span-3 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-              >
-                {departments.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {d.code} — {d.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={handleAddCourse}
-                className="sm:col-span-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add</span>
-              </button>
-            </div>
-
-            <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
-              {visibleCourses.map((course) => (
-                <div
-                  key={course.code}
-                  className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50/70 text-xs"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-900 shrink-0">
-                      {course.code}
-                    </span>
-                    <span className="text-slate-800 font-medium truncate">{course.name}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-rose-50 text-[#8B1515] font-medium shrink-0">
-                      {course.department}
-                    </span>
+              {/* Year Levels */}
+              <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+                <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                  <Layers className="w-4 h-4 text-[#8B1515]" />
+                  <div>
+                    <h3 className="font-semibold text-sm text-slate-950">
+                      Year Levels ({yearLevels.length})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Standard year options on desk forms.
+                    </p>
                   </div>
+                </div>
+
+                <div className="flex gap-2 text-xs">
+                  <input
+                    type="text"
+                    placeholder="e.g. 1st Year, Graduate"
+                    value={newYearLevel}
+                    onChange={(e) => setNewYearLevel(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddYearLevel();
+                      }
+                    }}
+                    className="flex-1 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                  />
                   <button
                     type="button"
-                    onClick={() => handleRemoveCourse(course.code)}
-                    aria-label={`Remove ${course.code}`}
-                    className="p-1 text-slate-400 hover:text-[#8B1515] rounded cursor-pointer shrink-0"
+                    onClick={handleAddYearLevel}
+                    className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
                   </button>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          {/* Year Levels */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Layers className="w-4 h-4 text-[#8B1515]" />
-              <div>
-                <h3 className="font-semibold text-sm text-slate-950">
-                  Year Levels ({yearLevels.length})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Standard year level options shown on booking and laptop lending forms.
-                </p>
+                <div className="flex flex-wrap gap-2">
+                  {yearLevels.map((level) => (
+                    <span
+                      key={level}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 text-xs font-medium"
+                    >
+                      <span>{level}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveYearLevel(level)}
+                        aria-label={`Remove ${level}`}
+                        className="text-slate-400 hover:text-[#8B1515] cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5 text-xs">
-              <input
-                type="text"
-                placeholder="Add year level (e.g. 1st Year, Senior High, Graduate)"
-                value={newYearLevel}
-                onChange={(e) => setNewYearLevel(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddYearLevel();
-                  }
-                }}
-                className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-              />
-              <button
-                type="button"
-                onClick={handleAddYearLevel}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Year Level</span>
-              </button>
-            </div>
+            {/* Right Column: Courses / Programs */}
+            <div className="lg:col-span-7 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <BookOpen className="w-4 h-4 text-[#8B1515]" />
+                  <div>
+                    <h3 className="font-semibold text-sm text-slate-950">
+                      Courses / Programs ({courses.length})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Linked to departments for unified selection and usage reports.
+                    </p>
+                  </div>
+                </div>
 
-            <div className="flex flex-wrap gap-2">
-              {yearLevels.map((level) => (
-                <span
-                  key={level}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 text-xs font-medium"
+                <select
+                  value={courseDeptFilter}
+                  onChange={(e) => setCourseDeptFilter(e.target.value)}
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                 >
-                  <span>{level}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveYearLevel(level)}
-                    aria-label={`Remove ${level}`}
-                    className="text-slate-400 hover:text-[#8B1515] cursor-pointer"
+                  <option value="all">All Departments</option>
+                  {departments.map((d) => (
+                    <option key={d.code} value={d.code}>
+                      {d.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                <input
+                  type="text"
+                  placeholder="Code (BSIT)"
+                  value={newCourseCode}
+                  onChange={(e) => setNewCourseCode(e.target.value.toUpperCase())}
+                  className="sm:col-span-2 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                />
+                <input
+                  type="text"
+                  placeholder="Program Name (e.g. BS Information Technology)"
+                  value={newCourseName}
+                  onChange={(e) => setNewCourseName(e.target.value)}
+                  className="sm:col-span-5 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                />
+                <select
+                  value={newCourseDept}
+                  onChange={(e) => setNewCourseDept(e.target.value)}
+                  className="sm:col-span-3 px-2 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                >
+                  {departments.map((d) => (
+                    <option key={d.code} value={d.code}>
+                      {d.code}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleAddCourse}
+                  className="sm:col-span-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add</span>
+                </button>
+              </div>
+
+              <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-lg overflow-hidden max-h-[26rem] overflow-y-auto">
+                {visibleCourses.map((course) => (
+                  <div
+                    key={course.code}
+                    className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50/70 text-xs"
                   >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-900 shrink-0">
+                        {course.code}
+                      </span>
+                      <span className="text-slate-800 font-medium truncate">{course.name}</span>
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-rose-50 text-[#8B1515] font-medium shrink-0">
+                        {course.department}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCourse(course.code)}
+                      aria-label={`Remove ${course.code}`}
+                      className="p-1 text-slate-400 hover:text-[#8B1515] rounded cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -706,7 +715,7 @@ export default function AdminSettingsView() {
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              <span>Save Academic Labels</span>
+              <span>Save Academic Directory</span>
             </button>
           </div>
         </div>
