@@ -48,11 +48,16 @@ export async function getRoomBookings(req: NextRequest) {
       filter.endTime = { $gte: startOfDay };
     }
 
-    const bookings = await RoomBooking.find(filter)
+    const query = RoomBooking.find(filter)
       .populate('roomId', 'name roomNumber capacity facilities status location')
       .populate('bookedByStaffId', 'name employeeId')
-      .sort({ startTime: 1 })
-      .lean();
+      .sort(dateStr ? { startTime: 1 } : { startTime: -1 });
+
+    if (!dateStr && (!status || status === 'all')) {
+      query.limit(200);
+    }
+
+    const bookings = await query.lean();
 
     return NextResponse.json({ success: true, bookings });
   } catch (error: any) {

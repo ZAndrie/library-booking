@@ -75,14 +75,8 @@ export default function RoomsView() {
     return () => clearInterval(ticker);
   }, []);
 
-  // Filters (initialize from URL params if opened via alert/notification link)
-  const [selectedDate, setSelectedDate] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('filter') === 'ended') return '';
-    }
-    return getLocalDateString();
-  });
+  // Filters (default to All dates so All Statuses shows ended and historical bookings)
+  const [selectedDate, setSelectedDate] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -506,12 +500,38 @@ export default function RoomsView() {
 
   const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
 
-  const displayedBookings =
+  const filteredBookings =
     statusFilter === 'ended'
       ? bookings.filter(
           (booking) => getRoomBookingDisplayState(booking, nowTick).kind === 'pending_checkout'
         )
       : bookings;
+
+  const statusRank = (kind: string) => {
+    switch (kind) {
+      case 'active_session':
+        return 0;
+      case 'pending_checkout':
+        return 1;
+      case 'reserved':
+        return 2;
+      default:
+        return 3;
+    }
+  };
+
+  const displayedBookings = [...filteredBookings].sort((a, b) => {
+    const kindA = getRoomBookingDisplayState(a, nowTick).kind;
+    const kindB = getRoomBookingDisplayState(b, nowTick).kind;
+    const rankDiff = statusRank(kindA) - statusRank(kindB);
+    if (rankDiff !== 0) return rankDiff;
+    const timeA = new Date(a.startTime).getTime();
+    const timeB = new Date(b.startTime).getTime();
+    if (kindA === 'active_session' || kindA === 'reserved') {
+      return timeA - timeB;
+    }
+    return timeB - timeA;
+  });
 
   return (
     <>
@@ -641,8 +661,6 @@ export default function RoomsView() {
                     const nextStatus = e.target.value;
                     if (nextStatus === 'ended') {
                       setSelectedDate('');
-                    } else if (statusFilter === 'ended' && !selectedDate) {
-                      setSelectedDate(getLocalDateString());
                     }
                     setStatusFilter(nextStatus);
                   }}
