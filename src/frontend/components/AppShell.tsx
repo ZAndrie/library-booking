@@ -175,7 +175,7 @@ export default function AppShell({ children }: AppShellProps) {
             toast.warning(
               `${roomLabel} (${b.borrowerName}) passed allotted time at ${endStr}. Ready for check-out.`,
               'Room Time Ended',
-              { dedupeKey: key, href: '/rooms' }
+              { dedupeKey: key, href: '/rooms?filter=ended' }
             );
           }
         });
@@ -534,7 +534,14 @@ export default function AppShell({ children }: AppShellProps) {
           <div className="flex items-center gap-3 shrink-0">
             {expiredRoomsCount > 0 && (
               <Link
-                href="/rooms"
+                href="/rooms?filter=ended"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(
+                      new CustomEvent('lirc-rooms-filter', { detail: { filter: 'ended' } })
+                    );
+                  }
+                }}
                 title="View room sessions past allotted time"
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-medium text-orange-800 transition-colors"
               >

@@ -89,6 +89,11 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
     }
     if (item.href) {
       setOpen(false);
+      if (item.href === '/rooms?filter=ended' && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('lirc-rooms-filter', { detail: { filter: 'ended' } })
+        );
+      }
       router.push(item.href);
     }
   };

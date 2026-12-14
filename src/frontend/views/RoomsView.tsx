@@ -75,9 +75,21 @@ export default function RoomsView() {
     return () => clearInterval(ticker);
   }, []);
 
-  // Filters
-  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString());
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  // Filters (initialize from URL params if opened via alert/notification link)
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('filter') === 'ended') return '';
+    }
+    return getLocalDateString();
+  });
+  const [statusFilter, setStatusFilter] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('filter') === 'ended') return 'ended';
+    }
+    return 'all';
+  });
   const [roomFilter, setRoomFilter] = useState<string>('all');
 
   // Booking Modal
@@ -115,8 +127,13 @@ export default function RoomsView() {
       const tabParam = params.get('tab');
       const actionParam = params.get('action');
       const roomIdParam = params.get('roomId');
+      const filterParam = params.get('filter');
 
-      if (tabParam === 'rooms') {
+      if (filterParam === 'ended') {
+        setActiveTab('schedule');
+        setStatusFilter('ended');
+        setSelectedDate('');
+      } else if (tabParam === 'rooms') {
         setActiveTab('rooms');
       } else if (tabParam === 'schedule') {
         setActiveTab('schedule');
@@ -141,6 +158,19 @@ export default function RoomsView() {
         }
       })
       .catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    const handleFilterEvent = (event: Event) => {
+      const customEvent = event as CustomEvent<{ filter?: string }>;
+      if (customEvent.detail?.filter === 'ended') {
+        setActiveTab('schedule');
+        setStatusFilter('ended');
+        setSelectedDate('');
+      }
+    };
+    window.addEventListener('lirc-rooms-filter', handleFilterEvent);
+    return () => window.removeEventListener('lirc-rooms-filter', handleFilterEvent);
   }, []);
 
   const openNewBookingModal = (prefillRoomId = '', prefillDate?: string) => {
@@ -208,7 +238,11 @@ export default function RoomsView() {
       setLoading(true);
       const queryParams = new URLSearchParams();
       if (selectedDate) queryParams.set('date', selectedDate);
-      if (statusFilter && statusFilter !== 'all') queryParams.set('status', statusFilter);
+      if (statusFilter === 'ended') {
+        queryParams.set('status', 'active');
+      } else if (statusFilter && statusFilter !== 'all') {
+        queryParams.set('status', statusFilter);
+      }
       if (roomFilter && roomFilter !== 'all') queryParams.set('roomId', roomFilter);
 
       const res = await fetch(`/api/room-bookings?${queryParams.toString()}`);
@@ -472,6 +506,13 @@ export default function RoomsView() {
 
   const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
 
+  const displayedBookings =
+    statusFilter === 'ended'
+      ? bookings.filter(
+          (booking) => getRoomBookingDisplayState(booking, nowTick).kind === 'pending_checkout'
+        )
+      : bookings;
+
   return (
     <>
       <div className="space-y-6">
@@ -542,9 +583,28 @@ export default function RoomsView() {
             {/* Filters */}
             <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-end gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                  Date
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-500">
+                    Date
+                  </label>
+                  {selectedDate ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate('')}
+                      className="text-[11px] font-medium text-[#8B1515] hover:underline cursor-pointer"
+                    >
+                      All dates
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate(getLocalDateString())}
+                      className="text-[11px] font-medium text-[#8B1515] hover:underline cursor-pointer"
+                    >
+                      Today
+                    </button>
+                  )}
+                </div>
                 <input
                   type="date"
                   value={selectedDate}
@@ -577,10 +637,19 @@ export default function RoomsView() {
                 </label>
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value;
+                    if (nextStatus === 'ended') {
+                      setSelectedDate('');
+                    } else if (statusFilter === 'ended' && !selectedDate) {
+                      setSelectedDate(getLocalDateString());
+                    }
+                    setStatusFilter(nextStatus);
+                  }}
                   className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
                 >
                   <option value="all">All Statuses</option>
+                  <option value="ended">Time Ended</option>
                   <option value="active">Active &amp; Reserved</option>
                   <option value="completed">Completed</option>
                   <option value="cancelled">Cancelled</option>
@@ -591,26 +660,44 @@ export default function RoomsView() {
               <div className="ml-auto text-xs text-slate-500 pb-1 tabular-nums">
                 {loading
                   ? 'Loading...'
-                  : `${bookings.length} ${bookings.length === 1 ? 'booking' : 'bookings'}`}
+                  : `${displayedBookings.length} ${displayedBookings.length === 1 ? 'booking' : 'bookings'}`}
               </div>
             </div>
 
-            {bookings.length === 0 ? (
+            {displayedBookings.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
                 <DoorOpen className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-                <p>No bookings for {selectedDate}.</p>
-                <button
-                  type="button"
-                  onClick={() => openNewBookingModal('', selectedDate)}
-                  className="mt-2.5 text-[#8B1515] hover:underline font-semibold cursor-pointer"
-                >
-                  + Book a room for this date
-                </button>
+                {statusFilter === 'ended' ? (
+                  <p>No room sessions waiting for check-out.</p>
+                ) : (
+                  <>
+                    <p>
+                      {selectedDate
+                        ? `No bookings for ${selectedDate}.`
+                        : 'No bookings match your filters.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openNewBookingModal('', selectedDate || getLocalDateString())}
+                      className="mt-2.5 text-[#8B1515] hover:underline font-semibold cursor-pointer"
+                    >
+                      + Book a room for this date
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               <div className="space-y-2.5">
-                {bookings.map((booking) => {
-                  const startTimeStr = new Date(booking.startTime).toLocaleTimeString([], {
+                {displayedBookings.map((booking) => {
+                  const startDateObj = new Date(booking.startTime);
+                  const bookingDateStr = getLocalDateString(startDateObj);
+                  const showDatePrefix = !selectedDate || bookingDateStr !== selectedDate;
+                  const bookingDateLabel = startDateObj.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  });
+                  const startTimeStr = startDateObj.toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
                   });
@@ -647,6 +734,7 @@ export default function RoomsView() {
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600">
                             <span className="inline-flex items-center gap-1 font-semibold text-slate-900 tabular-nums">
                               <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              {showDatePrefix ? `${bookingDateLabel} • ` : ''}
                               {startTimeStr} – {endTimeStr}
                             </span>
                             <span className="text-slate-300">•</span>
