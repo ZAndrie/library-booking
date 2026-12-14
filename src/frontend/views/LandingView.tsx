@@ -250,7 +250,7 @@ export default function LandingView() {
           />
         </div>
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20 relative z-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 relative z-10">
           <div className="max-w-2xl">
             <p className="text-xs font-medium text-rose-100/90 mb-3">
               Cor Jesu College • 2nd Floor, Norbert Building
@@ -261,26 +261,10 @@ export default function LandingView() {
             <p className="mt-4 text-sm sm:text-base text-rose-100/90 leading-relaxed max-w-xl">
               Check open study rooms and available laptops in real time before visiting the library desk.
             </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a
-                href="#availability"
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-slate-900 hover:bg-slate-100 rounded-lg text-xs font-semibold transition-colors"
-              >
-                <span>Check Availability</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="#guidelines"
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 rounded-lg text-xs font-medium transition-colors"
-              >
-                <span>Hours &amp; Rules</span>
-              </a>
-            </div>
           </div>
 
           {/* Clean Live Summary Strip */}
-          <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="mt-9 grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-black/25 backdrop-blur-sm border border-white/15 rounded-lg px-4 py-3.5">
               <div className="text-xs text-rose-100/75">Rooms Open Now</div>
               <div className="text-xl font-bold text-white mt-0.5 tabular-nums">
