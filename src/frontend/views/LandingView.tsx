@@ -264,16 +264,19 @@ export default function LandingView() {
           />
         </div>
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 relative z-10">
-          <div className="max-w-4xl mx-auto text-center">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 relative z-10">
+          <div className="max-w-5xl mx-auto text-center">
             <p className="text-xs sm:text-sm font-medium text-rose-100/90 mb-3">
               Cor Jesu College • 2nd Floor, Norbert Building
             </p>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.08]">
               Discussion Rooms &amp; Laptop Borrowing
             </h1>
-            <p className="mt-4 text-sm sm:text-base lg:text-lg text-rose-100/90 leading-relaxed max-w-2xl mx-auto">
+            <p className="mt-4 text-sm sm:text-base lg:text-lg text-rose-100/90 leading-relaxed max-w-4xl mx-auto">
               Check open study rooms and available laptops in real time before visiting the library desk.
+            </p>
+            <p className="mt-2.5 text-sm sm:text-base lg:text-lg font-semibold text-white tracking-wide">
+              Your Information Needs Are Our Top Priority.
             </p>
           </div>
         </div>
