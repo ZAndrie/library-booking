@@ -275,9 +275,11 @@ export default function LandingView() {
             <p className="mt-4 text-sm sm:text-base lg:text-lg text-rose-100/90 leading-relaxed max-w-4xl mx-auto">
               Check open study rooms and available laptops in real time before visiting the library desk.
             </p>
-            <p className="mt-2.5 text-sm sm:text-base lg:text-lg font-semibold text-white tracking-wide">
-              Your Information Needs Are Our Top Priority.
-            </p>
+            <div className="mt-5 inline-flex items-center justify-center px-5 py-2 rounded-full bg-[#3D0707]/60 backdrop-blur-sm border border-amber-300/50 shadow-lg">
+              <span className="text-sm sm:text-base lg:text-lg font-bold tracking-wide text-amber-200">
+                Your Information Needs Are Our Top Priority!
+              </span>
+            </div>
           </div>
         </div>
       </section>
