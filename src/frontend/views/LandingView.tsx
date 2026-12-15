@@ -276,42 +276,6 @@ export default function LandingView() {
               Check open study rooms and available laptops in real time before visiting the library desk.
             </p>
           </div>
-
-          <div className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-3 text-center">
-            <div className="bg-black/25 backdrop-blur-sm border border-white/15 rounded-lg px-4 py-3.5">
-              <div className="text-xs text-rose-100/75">Rooms Open Now</div>
-              <div className="text-xl font-bold text-white mt-0.5 tabular-nums">
-                {loading
-                  ? '—'
-                  : counts
-                  ? `${counts.availableRooms} of ${counts.totalRooms}`
-                  : '0'}
-              </div>
-            </div>
-            <div className="bg-black/25 backdrop-blur-sm border border-white/15 rounded-lg px-4 py-3.5">
-              <div className="text-xs text-rose-100/75">Laptops Ready</div>
-              <div className="text-xl font-bold text-white mt-0.5 tabular-nums">
-                {loading
-                  ? '—'
-                  : counts
-                  ? `${counts.availableLaptops} of ${counts.totalLaptops}`
-                  : '0'}
-              </div>
-            </div>
-            <div className="bg-black/25 backdrop-blur-sm border border-white/15 rounded-lg px-4 py-3.5">
-              <div className="text-xs text-rose-100/75">Group Size</div>
-              <div className="text-xl font-bold text-white mt-0.5 tabular-nums">
-                {policies.minRoomCapacity}–{policies.maxRoomCapacity} students
-              </div>
-            </div>
-            <div className="bg-black/25 backdrop-blur-sm border border-white/15 rounded-lg px-4 py-3.5">
-              <div className="text-xs text-rose-100/75">Library Hours</div>
-              <div className="text-sm sm:text-base font-semibold text-white mt-1 tabular-nums">
-                {formatTime12h(policies.operatingHoursStart)} –{' '}
-                {formatTime12h(policies.operatingHoursEnd)}
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
