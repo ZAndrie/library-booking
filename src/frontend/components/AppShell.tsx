@@ -295,12 +295,6 @@ export default function AppShell({ children }: AppShellProps) {
               : { label: 'Discussion Rooms', href: '/rooms', icon: DoorOpen },
           ],
         },
-        {
-          label: 'Account',
-          items: [
-            { label: 'Sign Out', href: '#logout', icon: LogOut, onClick: handleLogout },
-          ],
-        },
       ];
     }
 
@@ -326,12 +320,6 @@ export default function AppShell({ children }: AppShellProps) {
           { label: 'Staff & Admins', href: '/admin/users', icon: Users },
           { label: 'Activity History', href: '/admin/audit', icon: FileText },
           { label: 'Library Settings', href: '/admin/settings', icon: Sliders },
-        ],
-      },
-      {
-        label: 'Account',
-        items: [
-          { label: 'Sign Out', href: '#logout', icon: LogOut, onClick: handleLogout },
         ],
       },
     ];
@@ -502,8 +490,8 @@ export default function AppShell({ children }: AppShellProps) {
           </nav>
         </div>
 
-        {/* User Footer */}
-        <div className="p-3 border-t border-white/15 bg-black/15">
+        {/* Mobile User Footer */}
+        <div className="md:hidden p-3 border-t border-white/15 bg-black/15">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-semibold text-xs text-white shrink-0">
@@ -518,11 +506,14 @@ export default function AppShell({ children }: AppShellProps) {
             </div>
 
             <button
+              type="button"
               onClick={handleLogout}
               title="Sign Out"
-              className="p-1.5 text-rose-100/80 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer shrink-0"
+              aria-label="Sign Out"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/20 rounded-md transition-colors cursor-pointer shrink-0"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
             </button>
           </div>
         </div>
@@ -582,16 +573,26 @@ export default function AppShell({ children }: AppShellProps) {
 
             <NotificationBell variant="light" />
 
-            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+            <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
               <div className="text-right">
                 <div className="text-xs font-semibold text-slate-900 leading-tight">
                   {user?.name || 'Library Staff'}
                 </div>
                 <div className="text-[11px] text-slate-500 leading-tight">{roleLabel}</div>
               </div>
-              <div className="w-8 h-8 rounded-full bg-[#8B1515] text-white flex items-center justify-center font-semibold text-xs">
+              <div className="w-8 h-8 rounded-full bg-[#8B1515] text-white flex items-center justify-center font-semibold text-xs shrink-0">
                 {user ? user.name.slice(0, 2).toUpperCase() : 'CJ'}
               </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign Out"
+                aria-label="Sign Out"
+                className="ml-0.5 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 hover:text-[#8B1515] text-slate-700 text-xs font-medium transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
             </div>
           </div>
         </header>
