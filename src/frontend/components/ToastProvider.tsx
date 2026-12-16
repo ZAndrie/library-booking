@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
+import { getStoredClientUser } from '@/lib/clientDataCache';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -22,6 +23,7 @@ export interface ToastOptions {
   dedupeKey?: string;
   href?: string;
   details?: NotificationDetail[];
+  accountId?: string | null;
   persist?: boolean;
   duration?: number;
 }
@@ -59,14 +61,52 @@ interface ToastContextValue {
   };
   notifications: NotificationItem[];
   unreadCount: number;
+  setNotificationAccountScope: (accountId: string | null) => void;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
   removeNotification: (id: string) => void;
   clearNotifications: () => void;
 }
 
-const NOTIFICATIONS_STORAGE_KEY = 'lirc_notifications_v1';
+const LEGACY_NOTIFICATIONS_KEY = 'lirc_notifications_v1';
+const NOTIFICATIONS_KEY_PREFIX = 'lirc_notifications_v2_';
 const MAX_STORED_NOTIFICATIONS = 50;
+
+function getStorageKeyForAccount(accountId: string | null): string | null {
+  if (!accountId || !accountId.trim()) return null;
+  return `${NOTIFICATIONS_KEY_PREFIX}${accountId.trim()}`;
+}
+
+function readNotificationsForAccount(accountId: string | null): NotificationItem[] {
+  if (typeof window === 'undefined') return [];
+  const key = getStorageKeyForAccount(accountId);
+  if (!key) return [];
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is NotificationItem =>
+          Boolean(item && typeof item.id === 'string' && typeof item.message === 'string')
+      )
+      .slice(0, MAX_STORED_NOTIFICATIONS);
+  } catch {
+    return [];
+  }
+}
+
+function writeNotificationsForAccount(accountId: string | null, list: NotificationItem[]) {
+  if (typeof window === 'undefined') return;
+  const key = getStorageKeyForAccount(accountId);
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(list.slice(0, MAX_STORED_NOTIFICATIONS)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function getNotificationVisual(type: ToastType) {
   switch (type) {
@@ -113,6 +153,7 @@ const NOOP_TOAST: ToastContextValue = {
   },
   notifications: [],
   unreadCount: 0,
+  setNotificationAccountScope: () => {},
   markAsRead: () => {},
   markAllAsRead: () => {},
   removeNotification: () => {},
@@ -126,43 +167,30 @@ export function useToast(): ToastContextValue {
 export default function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const accountScopeRef = useRef<string | null>(null);
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const setNotificationAccountScope = useCallback((accountId: string | null) => {
+    const normalizedId = accountId && accountId.trim() ? accountId.trim() : null;
+    if (accountScopeRef.current === normalizedId) return;
+    accountScopeRef.current = normalizedId;
+    setToasts([]);
+    setNotifications(readNotificationsForAccount(normalizedId));
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      const raw = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          const sanitized = parsed
-            .filter(
-              (item): item is NotificationItem =>
-                Boolean(item && typeof item.id === 'string' && typeof item.message === 'string')
-            )
-            .slice(0, MAX_STORED_NOTIFICATIONS);
-          setNotifications(sanitized);
-        }
-      }
+      // Remove legacy shared key so notifications from different accounts never mix
+      localStorage.removeItem(LEGACY_NOTIFICATIONS_KEY);
     } catch {
-      // Ignore malformed stored notifications
-    } finally {
-      setHydrated(true);
+      // Ignore storage cleanup error
     }
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated || typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(
-        NOTIFICATIONS_STORAGE_KEY,
-        JSON.stringify(notifications.slice(0, MAX_STORED_NOTIFICATIONS))
-      );
-    } catch {
-      // Ignore storage quota errors
+    const storedUser = getStoredClientUser();
+    if (storedUser?.id) {
+      setNotificationAccountScope(storedUser.id);
     }
-  }, [notifications, hydrated]);
+  }, [setNotificationAccountScope]);
 
   const dismissToast = useCallback((id: string) => {
     const timer = timersRef.current.get(id);
@@ -183,18 +211,24 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
       const visual = getNotificationVisual(type);
       const resolvedTitle = normalized.title || visual.defaultTitle;
 
+      if (normalized.accountId !== undefined) {
+        setNotificationAccountScope(normalized.accountId);
+      }
+
       setToasts((prev) => [
         ...prev.slice(-2),
         { id, type, title: normalized.title, message: normalized.message },
       ]);
 
-      if (normalized.persist !== false) {
+      const activeScope = accountScopeRef.current;
+      if (normalized.persist !== false && activeScope) {
         const nowIso = new Date().toISOString();
         setNotifications((prev) => {
           if (normalized.dedupeKey && prev.some((n) => n.dedupeKey === normalized.dedupeKey)) {
             return prev;
           }
-          const recentDuplicate = prev[0] &&
+          const recentDuplicate =
+            prev[0] &&
             prev[0].type === type &&
             prev[0].title === resolvedTitle &&
             prev[0].message === normalized.message &&
@@ -212,7 +246,9 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
             href: normalized.href,
             details: normalized.details,
           };
-          return [entry, ...prev].slice(0, MAX_STORED_NOTIFICATIONS);
+          const next = [entry, ...prev].slice(0, MAX_STORED_NOTIFICATIONS);
+          writeNotificationsForAccount(activeScope, next);
+          return next;
         });
       }
 
@@ -221,25 +257,42 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
       }, duration);
       timersRef.current.set(id, timer);
     },
-    [dismissToast]
+    [dismissToast, setNotificationAccountScope]
   );
 
   const markAsRead = useCallback((id: string) => {
-    setNotifications((prev) =>
-      prev.map((item) => (item.id === id && !item.read ? { ...item, read: true } : item))
-    );
+    const scope = accountScopeRef.current;
+    setNotifications((prev) => {
+      const next = prev.map((item) =>
+        item.id === id && !item.read ? { ...item, read: true } : item
+      );
+      writeNotificationsForAccount(scope, next);
+      return next;
+    });
   }, []);
 
   const markAllAsRead = useCallback(() => {
-    setNotifications((prev) => prev.map((item) => (item.read ? item : { ...item, read: true })));
+    const scope = accountScopeRef.current;
+    setNotifications((prev) => {
+      const next = prev.map((item) => (item.read ? item : { ...item, read: true }));
+      writeNotificationsForAccount(scope, next);
+      return next;
+    });
   }, []);
 
   const removeNotification = useCallback((id: string) => {
-    setNotifications((prev) => prev.filter((item) => item.id !== id));
+    const scope = accountScopeRef.current;
+    setNotifications((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      writeNotificationsForAccount(scope, next);
+      return next;
+    });
   }, []);
 
   const clearNotifications = useCallback(() => {
+    const scope = accountScopeRef.current;
     setNotifications([]);
+    writeNotificationsForAccount(scope, []);
   }, []);
 
   const unreadCount = useMemo(
@@ -268,6 +321,7 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
         toast,
         notifications,
         unreadCount,
+        setNotificationAccountScope,
         markAsRead,
         markAllAsRead,
         removeNotification,

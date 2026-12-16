@@ -52,7 +52,9 @@ export default function LoginView() {
       }
 
       clearClientUserCache();
-      toast.success(`Signed in as ${data.user?.name || email}.`, 'Welcome Back');
+      toast.success(`Signed in as ${data.user?.name || email}.`, 'Welcome Back', {
+        accountId: data.user?.id || null,
+      });
 
       const role = data.user?.role;
       if (role === 'admin' || role === 'super_admin') {
@@ -67,7 +69,7 @@ export default function LoginView() {
       router.refresh();
     } catch (err: any) {
       setError(err.message);
-      toast.error(err.message || 'Sign in failed', 'Could Not Sign In');
+      toast.error(err.message || 'Sign in failed', 'Could Not Sign In', { persist: false });
     } finally {
       setLoading(false);
     }

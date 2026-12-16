@@ -49,7 +49,7 @@ interface NavSection {
 export default function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { toast } = useToast();
+  const { toast, setNotificationAccountScope } = useToast();
   const [user, setUser] = useState<UserProfile | null>(() => getStoredClientUser());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expiredRoomsCount, setExpiredRoomsCount] = useState(0);
@@ -109,6 +109,10 @@ export default function AppShell({ children }: AppShellProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    setNotificationAccountScope(user?.id || null);
+  }, [user?.id, setNotificationAccountScope]);
+
   // Live monitor: alert staff/admin when booked room sessions or laptop loans pass allotted time
   useEffect(() => {
     if (!user) return;
@@ -119,8 +123,9 @@ export default function AppShell({ children }: AppShellProps) {
       user.role === 'admin' || user.role === 'super_admin' || user.portal === 'laptops';
     if (!canMonitorRooms && !canMonitorLaptops) return;
 
-    const ALERT_STORAGE_KEY = 'lirc_time_alerts_v2';
-    if (alertedEventKeysRef.current.size === 0 && typeof window !== 'undefined') {
+    alertedEventKeysRef.current.clear();
+    const ALERT_STORAGE_KEY = `lirc_time_alerts_v2_${user.id}_${user.portal || user.role}`;
+    if (typeof window !== 'undefined') {
       try {
         const raw = sessionStorage.getItem(ALERT_STORAGE_KEY);
         if (raw) {
@@ -291,6 +296,7 @@ export default function AppShell({ children }: AppShellProps) {
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
       clearClientUserCache();
+      setNotificationAccountScope(null);
       toast.info('Your desk session has ended.', 'Signed Out', { persist: false });
       router.push('/login');
       router.refresh();
