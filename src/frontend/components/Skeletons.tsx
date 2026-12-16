@@ -273,6 +273,58 @@ export function ReportsSkeleton() {
   );
 }
 
+export function AnalyticsSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading analytics" className="space-y-6">
+      <KpiRowSkeleton count={4} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="space-y-1.5">
+              <SkeletonBar className="h-4 w-40" />
+              <SkeletonBar className="h-3 w-52 bg-slate-100" />
+            </div>
+            <SkeletonBar className="h-3 w-28" />
+          </div>
+          <ChartBarsSkeleton />
+        </div>
+
+        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+          <div className="space-y-1.5 pb-3 border-b border-slate-100">
+            <SkeletonBar className="h-4 w-36" />
+            <SkeletonBar className="h-3 w-48 bg-slate-100" />
+          </div>
+          <BarBreakdownSkeleton rows={5} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+          <SkeletonBar className="h-4 w-40" />
+          <BarBreakdownSkeleton rows={3} />
+        </div>
+        <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+          <SkeletonBar className="h-4 w-40" />
+          <BarBreakdownSkeleton rows={4} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {Array.from({ length: 3 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4"
+          >
+            <SkeletonBar className="h-4 w-36" />
+            <BarBreakdownSkeleton rows={4} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function SettingsSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading settings" className="space-y-5">

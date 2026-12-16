@@ -22,13 +22,9 @@ import {
   Edit2,
   X,
   Send,
-  BarChart3,
   TrendingUp,
-  GraduationCap,
   AlertTriangle,
   CheckCircle2,
-  Clock,
-  BookOpen,
 } from 'lucide-react';
 import {
   DEFAULT_SYSTEM_POLICIES,
@@ -37,8 +33,6 @@ import {
 } from '@/lib/policyUtils';
 import {
   KpiRowSkeleton,
-  ChartBarsSkeleton,
-  BarBreakdownSkeleton,
   CardGridSkeleton,
   ListRowsSkeleton,
 } from '@/frontend/components/Skeletons';
@@ -373,22 +367,7 @@ export default function DashboardView() {
   const overdueLaptopsCount = stats?.laptops.overdue ?? 0;
   const attentionTotal = pendingRoomCheckout + overdueLaptopsCount;
 
-  const dailyTrend = analytics?.dailyTrend || [];
-  const maxTrendBar = Math.max(
-    1,
-    ...dailyTrend.map((d) => Math.max(d.roomUsers, d.laptopLoans))
-  );
-  const trendWeekRoomUsers = dailyTrend.reduce((sum, d) => sum + d.roomUsers, 0);
-  const trendWeekLaptopLoans = dailyTrend.reduce((sum, d) => sum + d.laptopLoans, 0);
-
-  const topCourses = analytics?.topCourses || [];
-  const maxCourseUsers = Math.max(1, ...topCourses.map((c) => c.totalUsers));
-
-  const topPurposes = analytics?.topPurposes || [];
-  const maxPurposeCount = Math.max(1, ...topPurposes.map((p) => p.count));
-
   const roomUsage = analytics?.roomUsage || [];
-  const maxRoomUsers = Math.max(1, ...roomUsage.map((r) => r.totalUsers));
   const roomUsageById = new Map(roomUsage.map((r) => [r.roomId, r]));
 
   return (
@@ -401,17 +380,17 @@ export default function DashboardView() {
               Library Overview
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              {currentDateFormatted || 'Daily room bookings, laptop loans, and usage analytics'}
+              {currentDateFormatted || 'Daily room bookings, laptop loans, and desk availability'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href="/admin/reports"
+              href="/admin/analytics"
               className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-colors"
             >
-              <BarChart3 className="w-3.5 h-3.5 text-[#8B1515]" />
-              <span>Full Reports</span>
+              <TrendingUp className="w-3.5 h-3.5 text-[#8B1515]" />
+              <span>Analytics</span>
             </Link>
             <Link
               href="/rooms?action=new"
@@ -466,9 +445,9 @@ export default function DashboardView() {
           <div className="bg-white border border-slate-200/90 border-t-2 border-t-amber-500 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-xs font-medium text-slate-500">Total Room Users</div>
+                <div className="text-xs font-medium text-slate-500">Bookings Today</div>
                 <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
-                  {loading ? '—' : analytics?.totals.roomUsers ?? 0}
+                  {stats?.rooms.todayTotal ?? 0}
                 </div>
               </div>
               <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-700 flex items-center justify-center shrink-0">
@@ -476,19 +455,19 @@ export default function DashboardView() {
               </div>
             </div>
             <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-              <span>{analytics?.totals.roomBookings ?? 0} total sessions</span>
-              <span className="font-medium text-slate-700">
-                {stats?.rooms.todayUsers ?? 0} today
-              </span>
+              <span>{stats?.rooms.todayUsers ?? 0} students today</span>
+              <Link href="/admin/analytics" className="font-medium text-[#8B1515] hover:underline">
+                View analytics
+              </Link>
             </div>
           </div>
 
           <div className="bg-white border border-slate-200/90 border-t-2 border-t-slate-800 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-xs font-medium text-slate-500">Laptop Borrowing</div>
+                <div className="text-xs font-medium text-slate-500">Laptops Ready</div>
                 <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
-                  {loading ? '—' : `${availableLaptopsCount} / ${totalLaptopsCount}`}
+                  {availableLaptopsCount} / {totalLaptopsCount}
                 </div>
               </div>
               <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
@@ -496,9 +475,9 @@ export default function DashboardView() {
               </div>
             </div>
             <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-              <span>{analytics?.totals.laptopUniqueBorrowers ?? 0} borrowers</span>
+              <span>{stats?.laptops.borrowed ?? 0} out with students</span>
               <span className="font-medium text-slate-700">
-                {analytics?.totals.laptopLoans ?? 0} total loans
+                {stats?.laptops.maintenance ?? 0} maintenance
               </span>
             </div>
           </div>
@@ -562,267 +541,6 @@ export default function DashboardView() {
           </div>
         </div>
         )}
-
-        {/* Admin Analytics Section */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* 7-Day Usage Activity Chart */}
-          <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-[#8B1515]" />
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-950">7-Day Library Activity</h2>
-                  <p className="text-[11px] text-slate-500">
-                    Daily discussion room students and laptop loans
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 text-[11px] text-slate-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#8B1515]" />
-                  <span>Room Users ({trendWeekRoomUsers})</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
-                  <span>Laptop Loans ({trendWeekLaptopLoans})</span>
-                </span>
-              </div>
-            </div>
-
-            {loading ? (
-              <ChartBarsSkeleton />
-            ) : dailyTrend.length === 0 ? (
-              <div className="h-44 flex items-center justify-center text-xs text-slate-400">
-                No activity recorded in the last 7 days.
-              </div>
-            ) : (
-              <div className="pt-2">
-                <div className="h-44 flex items-end justify-between gap-2 sm:gap-3 px-1 border-b border-slate-200">
-                  {dailyTrend.map((day) => {
-                    const roomHeightPct =
-                      day.roomUsers > 0
-                        ? Math.max(10, Math.round((day.roomUsers / maxTrendBar) * 100))
-                        : 0;
-                    const laptopHeightPct =
-                      day.laptopLoans > 0
-                        ? Math.max(10, Math.round((day.laptopLoans / maxTrendBar) * 100))
-                        : 0;
-
-                    return (
-                      <div
-                        key={day.date}
-                        className="flex-1 h-full flex flex-col items-center justify-end gap-1 group"
-                      >
-                        <div className="w-full h-full flex items-end justify-center gap-1 pb-0.5">
-                          <div className="flex-1 max-w-[18px] h-full flex flex-col items-center justify-end">
-                            {day.roomUsers > 0 && (
-                              <span className="text-[10px] font-semibold text-slate-600 mb-0.5 tabular-nums">
-                                {day.roomUsers}
-                              </span>
-                            )}
-                            <div
-                              title={`${day.label}: ${day.roomUsers} room users (${day.roomBookings} bookings)`}
-                              className="w-full rounded-t bg-[#8B1515] group-hover:bg-[#721111] transition-all min-h-[2px]"
-                              style={{ height: roomHeightPct ? `${roomHeightPct}%` : '2px', opacity: day.roomUsers > 0 ? 1 : 0.15 }}
-                            />
-                          </div>
-
-                          <div className="flex-1 max-w-[18px] h-full flex flex-col items-center justify-end">
-                            {day.laptopLoans > 0 && (
-                              <span className="text-[10px] font-semibold text-amber-700 mb-0.5 tabular-nums">
-                                {day.laptopLoans}
-                              </span>
-                            )}
-                            <div
-                              title={`${day.label}: ${day.laptopLoans} laptop loans`}
-                              className="w-full rounded-t bg-amber-500 group-hover:bg-amber-600 transition-all min-h-[2px]"
-                              style={{ height: laptopHeightPct ? `${laptopHeightPct}%` : '2px', opacity: day.laptopLoans > 0 ? 1 : 0.15 }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 sm:gap-3 px-1 pt-2">
-                  {dailyTrend.map((day) => (
-                    <div key={day.date} className="flex-1 text-center">
-                      <div className="text-[11px] font-medium text-slate-700">{day.shortDay}</div>
-                      <div className="text-[10px] text-slate-400">{day.label}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Usage by Course / Program */}
-          <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <GraduationCap className="w-4 h-4 text-[#8B1515]" />
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-950">Usage by Course</h2>
-                  <p className="text-[11px] text-slate-500">Top student programs across desks</p>
-                </div>
-              </div>
-              <Link
-                href="/admin/reports"
-                className="text-xs font-medium text-[#8B1515] hover:underline"
-              >
-                Full report
-              </Link>
-            </div>
-
-            {loading ? (
-              <BarBreakdownSkeleton rows={4} />
-            ) : topCourses.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-400">
-                No course usage recorded yet.
-              </div>
-            ) : (
-              <div className="space-y-3 flex-1">
-                {topCourses.map((c) => {
-                  const roomPct = Math.round((c.roomUsers / maxCourseUsers) * 100);
-                  const laptopPct = Math.round((c.laptopLoans / maxCourseUsers) * 100);
-                  return (
-                    <div key={c.course} className="space-y-1 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-semibold text-slate-900">{c.course}</span>
-                          {c.department && c.department !== '—' && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
-                              {c.department}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-600 tabular-nums shrink-0">
-                          <span className="font-semibold text-slate-900">{c.totalUsers}</span> users (
-                          {c.roomUsers} room, {c.laptopLoans} laptop)
-                        </div>
-                      </div>
-                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden flex">
-                        {c.roomUsers > 0 && (
-                          <div
-                            className="h-full bg-[#8B1515]"
-                            style={{ width: `${Math.max(4, roomPct)}%` }}
-                          />
-                        )}
-                        {c.laptopLoans > 0 && (
-                          <div
-                            className="h-full bg-amber-500"
-                            style={{ width: `${Math.max(4, laptopPct)}%` }}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Room Utilization & Study Purposes */}
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#8B1515]" />
-                <h3 className="text-sm font-semibold text-slate-900">Room Utilization</h3>
-              </div>
-              <span className="text-[11px] text-slate-500">All recorded sessions</span>
-            </div>
-
-            {loading ? (
-              <BarBreakdownSkeleton rows={3} />
-            ) : roomUsage.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">
-                No room usage recorded yet.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {roomUsage.map((r) => (
-                  <div key={r.roomId} className="space-y-1 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-medium text-slate-900 truncate">{r.name}</span>
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                          {r.roomNumber}
-                        </span>
-                        {r.hasTimeEnded ? (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-orange-50 text-orange-800 font-medium">
-                            Time Ended
-                          </span>
-                        ) : r.isOccupiedNow ? (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">
-                            In Session
-                          </span>
-                        ) : null}
-                      </div>
-                      <span className="text-[11px] text-slate-600 tabular-nums shrink-0">
-                        <strong className="text-slate-900">{r.totalUsers}</strong> students •{' '}
-                        {r.bookingsCount} bookings
-                      </span>
-                    </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-[#8B1515] rounded-full"
-                        style={{
-                          width:
-                            r.totalUsers > 0
-                              ? `${Math.max(5, Math.round((r.totalUsers / maxRoomUsers) * 100))}%`
-                              : '0%',
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-amber-600" />
-                <h3 className="text-sm font-semibold text-slate-900">Study Purposes</h3>
-              </div>
-              <span className="text-[11px] text-slate-500">Top room booking reasons</span>
-            </div>
-
-            {loading ? (
-              <BarBreakdownSkeleton rows={3} />
-            ) : topPurposes.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">
-                No study purposes recorded yet.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {topPurposes.map((p) => (
-                  <div key={p.purpose} className="space-y-1 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-slate-800 truncate">{p.purpose}</span>
-                      <span className="text-[11px] font-semibold text-slate-900 tabular-nums shrink-0">
-                        {p.count} {p.count === 1 ? 'session' : 'sessions'}
-                      </span>
-                    </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-amber-500 rounded-full"
-                        style={{
-                          width: `${Math.max(6, Math.round((p.count / maxPurposeCount) * 100))}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
 
         {/* Discussion Rooms Section */}
         <section className="space-y-3.5">

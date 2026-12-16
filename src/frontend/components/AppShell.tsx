@@ -24,6 +24,7 @@ import {
   FileText,
   Sliders,
   BarChart3,
+  TrendingUp,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -308,6 +309,7 @@ export default function AppShell({ children }: AppShellProps) {
         label: 'Overview',
         items: [
           { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
+          { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp },
         ],
       },
       {
@@ -349,6 +351,8 @@ export default function AppShell({ children }: AppShellProps) {
     ? 'Discussion Rooms'
     : isLaptopsPortal
     ? 'Laptop Borrowing'
+    : pathname.startsWith('/admin/analytics')
+    ? 'Library Analytics'
     : pathname.startsWith('/admin/reports')
     ? 'Usage Reports'
     : pathname.startsWith('/admin/users')
@@ -363,8 +367,10 @@ export default function AppShell({ children }: AppShellProps) {
     ? '2nd Floor, Norbert Building'
     : isLaptopsPortal
     ? 'Library Circulation Counter'
+    : pathname.startsWith('/admin/analytics')
+    ? 'Usage trends, busiest hours, and student insights'
     : isAdminPortal
-    ? 'Accounts, activity logs, and library settings'
+    ? 'Reports, accounts, activity logs, and library settings'
     : 'Cor Jesu College Learning Information and Resource Center';
 
   return (
