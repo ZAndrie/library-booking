@@ -108,25 +108,11 @@ function readDevDb(): DevDbData {
     }
     const content = fs.readFileSync(DEV_DB_PATH, 'utf-8');
     const parsed = JSON.parse(content) as DevDbData;
-    if (!parsed.users || parsed.users.length === 0 || !parsed.rooms) {
+    if (!parsed.users || !parsed.rooms) {
       const initial = getInitialDevDb();
       fs.writeFileSync(DEV_DB_PATH, JSON.stringify(initial, null, 2), 'utf-8');
       return initial;
     }
-    // Ensure all rooms strictly have Discussion Room naming, Norbert Building 2nd Floor location, Table and Chairs, and capacity 15 (min 3, max 15)
-    parsed.rooms = parsed.rooms.map((r, idx) => {
-      const letters = ['A', 'B', 'C', 'D', 'E'];
-      const letter = letters[idx % letters.length];
-      return {
-        ...r,
-        name: r.name === 'Conference Room' ? `Discussion Room ${letter}` : r.name,
-        roomNumber: r.roomNumber === 'CR-101' ? `DR-${letter}` : r.roomNumber,
-        capacity: 15,
-        location: '2nd Floor Left Wing, Norbert Building (Inside Library)',
-        facilities: ['Table and Chairs'],
-        notes: 'Discussion room equipped with tables and chairs. Capacity: 3 to 15 students.',
-      };
-    });
     return parsed;
   } catch {
     return getInitialDevDb();
