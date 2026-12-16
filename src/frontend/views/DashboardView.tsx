@@ -17,6 +17,13 @@ import {
   Edit2,
   X,
   Send,
+  BarChart3,
+  TrendingUp,
+  GraduationCap,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  BookOpen,
 } from 'lucide-react';
 import {
   DEFAULT_SYSTEM_POLICIES,
@@ -39,7 +46,6 @@ interface Room {
   status: 'available' | 'maintenance' | 'closed';
   location: string;
   notes?: string;
-  todayBookingsCount?: number;
 }
 
 interface LaptopItem {
@@ -61,6 +67,8 @@ interface StatsData {
     maintenance: number;
     currentlyOccupied: number;
     todayTotal: number;
+    todayUsers?: number;
+    pendingCheckout?: number;
   };
   laptops: {
     total: number;
@@ -71,10 +79,50 @@ interface StatsData {
   };
 }
 
+interface DashboardAnalytics {
+  totals: {
+    roomBookings: number;
+    roomUsers: number;
+    roomCompleted: number;
+    laptopLoans: number;
+    laptopUniqueBorrowers: number;
+  };
+  dailyTrend: {
+    date: string;
+    shortDay: string;
+    label: string;
+    roomUsers: number;
+    roomBookings: number;
+    laptopLoans: number;
+  }[];
+  topCourses: {
+    course: string;
+    department: string;
+    roomUsers: number;
+    roomBookings: number;
+    laptopLoans: number;
+    totalUsers: number;
+  }[];
+  topPurposes: {
+    purpose: string;
+    count: number;
+  }[];
+  roomUsage: {
+    roomId: string;
+    name: string;
+    roomNumber: string;
+    bookingsCount: number;
+    totalUsers: number;
+    isOccupiedNow: boolean;
+    hasTimeEnded: boolean;
+  }[];
+}
+
 export default function DashboardView() {
   const { toast } = useToast();
   const [currentUser, setCurrentUser] = useState<any>(() => getStoredClientUser());
   const [stats, setStats] = useState<StatsData | null>(null);
+  const [analytics, setAnalytics] = useState<DashboardAnalytics | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [laptops, setLaptops] = useState<LaptopItem[]>([]);
   const [recentRooms, setRecentRooms] = useState<any[]>([]);
@@ -132,6 +180,7 @@ export default function DashboardView() {
       if (statsRes.ok) {
         const statsData = await statsRes.json();
         setStats(statsData.stats);
+        setAnalytics(statsData.analytics || null);
         setRecentRooms(statsData.recentRoomBookings || []);
         setRecentLaptops(statsData.recentLaptopLoans || []);
       }
@@ -230,6 +279,9 @@ export default function DashboardView() {
         );
         setShowBookModal(false);
         fetchDashboardData();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        }
       }
     } catch (err: any) {
       setBookingError(err.message);
@@ -289,6 +341,9 @@ export default function DashboardView() {
         );
         setShowCheckoutModal(false);
         fetchDashboardData();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'Could not lend laptop', 'Borrowing Failed');
@@ -298,16 +353,40 @@ export default function DashboardView() {
   };
 
   const totalRooms = stats?.rooms.total ?? rooms.length;
-  const availableRoomsCount =
-    stats?.rooms.available ?? rooms.filter((r) => r.status === 'available').length;
+  const occupiedRoomsNow = stats?.rooms.currentlyOccupied ?? 0;
+  const openRoomsNow = Math.max(
+    0,
+    (stats?.rooms.available ?? rooms.filter((r) => r.status === 'available').length) -
+      occupiedRoomsNow
+  );
+  const pendingRoomCheckout = stats?.rooms.pendingCheckout ?? 0;
   const totalLaptopsCount = stats?.laptops.total ?? laptops.length;
   const availableLaptopsCount =
     stats?.laptops.available ?? laptops.filter((l) => l.status === 'available').length;
   const overdueLaptopsCount = stats?.laptops.overdue ?? 0;
+  const attentionTotal = pendingRoomCheckout + overdueLaptopsCount;
+
+  const dailyTrend = analytics?.dailyTrend || [];
+  const maxTrendBar = Math.max(
+    1,
+    ...dailyTrend.map((d) => Math.max(d.roomUsers, d.laptopLoans))
+  );
+  const trendWeekRoomUsers = dailyTrend.reduce((sum, d) => sum + d.roomUsers, 0);
+  const trendWeekLaptopLoans = dailyTrend.reduce((sum, d) => sum + d.laptopLoans, 0);
+
+  const topCourses = analytics?.topCourses || [];
+  const maxCourseUsers = Math.max(1, ...topCourses.map((c) => c.totalUsers));
+
+  const topPurposes = analytics?.topPurposes || [];
+  const maxPurposeCount = Math.max(1, ...topPurposes.map((p) => p.count));
+
+  const roomUsage = analytics?.roomUsage || [];
+  const maxRoomUsers = Math.max(1, ...roomUsage.map((r) => r.totalUsers));
+  const roomUsageById = new Map(roomUsage.map((r) => [r.roomId, r]));
 
   return (
     <>
-      <div className="space-y-8">
+      <div className="space-y-6">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -315,11 +394,18 @@ export default function DashboardView() {
               Library Overview
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              {currentDateFormatted || 'Daily room bookings and laptop loans'}
+              {currentDateFormatted || 'Daily room bookings, laptop loans, and usage analytics'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/admin/reports"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-colors"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#8B1515]" />
+              <span>Full Reports</span>
+            </Link>
             <Link
               href="/rooms?action=new"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B1515] hover:bg-[#721111] text-white rounded-lg text-xs font-semibold transition-colors"
@@ -329,64 +415,395 @@ export default function DashboardView() {
             </Link>
             <Link
               href="/laptops?action=checkout"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-lg text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors"
             >
-              <Laptop className="w-3.5 h-3.5 text-slate-600" />
+              <Laptop className="w-3.5 h-3.5" />
               <span>Lend Laptop</span>
             </Link>
           </div>
         </div>
 
-        {/* Summary Metrics */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Rooms Available</div>
-            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
-              {loading ? '—' : `${availableRoomsCount} / ${totalRooms}`}
+        {/* Summary KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white border border-slate-200/90 border-t-2 border-t-[#8B1515] rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-medium text-slate-500">Rooms Open Now</div>
+                <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
+                  {loading ? '—' : `${openRoomsNow} / ${totalRooms}`}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-rose-50 border border-rose-200/70 text-[#8B1515] flex items-center justify-center shrink-0">
+                <DoorOpen className="w-4 h-4" />
+              </div>
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              {stats?.rooms.currentlyOccupied ?? 0} currently in session
+            <div className="mt-3 space-y-1.5">
+              <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#8B1515] rounded-full transition-all"
+                  style={{
+                    width: totalRooms > 0 ? `${Math.round((occupiedRoomsNow / totalRooms) * 100)}%` : '0%',
+                  }}
+                />
+              </div>
+              <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                <span>{occupiedRoomsNow} in session</span>
+                <span>{stats?.rooms.todayTotal ?? 0} bookings today</span>
+              </div>
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Bookings Today</div>
-            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
-              {loading ? '—' : stats?.rooms.todayTotal ?? 0}
+          <div className="bg-white border border-slate-200/90 border-t-2 border-t-amber-500 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-medium text-slate-500">Total Room Users</div>
+                <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
+                  {loading ? '—' : analytics?.totals.roomUsers ?? 0}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-700 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">Discussion room sessions</div>
+            <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>{analytics?.totals.roomBookings ?? 0} total sessions</span>
+              <span className="font-medium text-slate-700">
+                {stats?.rooms.todayUsers ?? 0} today
+              </span>
+            </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Laptops Ready</div>
-            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
-              {loading ? '—' : `${availableLaptopsCount} / ${totalLaptopsCount}`}
+          <div className="bg-white border border-slate-200/90 border-t-2 border-t-slate-800 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-medium text-slate-500">Laptop Borrowing</div>
+                <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">
+                  {loading ? '—' : `${availableLaptopsCount} / ${totalLaptopsCount}`}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                <Laptop className="w-4 h-4" />
+              </div>
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              {stats?.laptops.borrowed ?? 0} out with students
+            <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>{analytics?.totals.laptopUniqueBorrowers ?? 0} borrowers</span>
+              <span className="font-medium text-slate-700">
+                {analytics?.totals.laptopLoans ?? 0} total loans
+              </span>
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Overdue Laptops</div>
-            <div
-              className={`text-2xl font-bold mt-1 tabular-nums ${
-                overdueLaptopsCount > 0 ? 'text-[#8B1515]' : 'text-slate-950'
-              }`}
-            >
-              {loading ? '—' : overdueLaptopsCount}
+          <div
+            className={`bg-white border rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between ${
+              attentionTotal > 0
+                ? 'border-orange-200 border-t-2 border-t-orange-500'
+                : 'border-slate-200/90 border-t-2 border-t-emerald-600'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-medium text-slate-500">Desk Alerts</div>
+                <div
+                  className={`text-2xl font-bold mt-1 tabular-nums ${
+                    attentionTotal > 0 ? 'text-[#8B1515]' : 'text-emerald-700'
+                  }`}
+                >
+                  {loading ? '—' : attentionTotal}
+                </div>
+              </div>
+              <div
+                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                  attentionTotal > 0
+                    ? 'bg-orange-50 border-orange-200 text-orange-700'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                }`}
+              >
+                {attentionTotal > 0 ? (
+                  <AlertTriangle className="w-4 h-4" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
+              </div>
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              {overdueLaptopsCount > 0 ? (
-                <Link href="/laptops?tab=overdue" className="text-[#8B1515] font-medium hover:underline">
-                  View overdue list
-                </Link>
+            <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] flex items-center justify-between gap-2">
+              {attentionTotal === 0 ? (
+                <span className="text-slate-500">All rooms and laptops on time</span>
               ) : (
-                'All returns on schedule'
+                <div className="flex items-center gap-2 flex-wrap">
+                  {pendingRoomCheckout > 0 && (
+                    <Link
+                      href="/rooms?filter=ended"
+                      className="text-orange-800 font-medium hover:underline"
+                    >
+                      {pendingRoomCheckout} room ended
+                    </Link>
+                  )}
+                  {overdueLaptopsCount > 0 && (
+                    <Link
+                      href="/laptops?tab=overdue"
+                      className="text-[#8B1515] font-medium hover:underline"
+                    >
+                      {overdueLaptopsCount} overdue
+                    </Link>
+                  )}
+                </div>
               )}
             </div>
           </div>
         </div>
+
+        {/* Admin Analytics Section */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* 7-Day Usage Activity Chart */}
+          <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-[#8B1515]" />
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-950">7-Day Library Activity</h2>
+                  <p className="text-[11px] text-slate-500">
+                    Daily discussion room students and laptop loans
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 text-[11px] text-slate-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#8B1515]" />
+                  <span>Room Users ({trendWeekRoomUsers})</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
+                  <span>Laptop Loans ({trendWeekLaptopLoans})</span>
+                </span>
+              </div>
+            </div>
+
+            {dailyTrend.length === 0 ? (
+              <div className="h-44 flex items-center justify-center text-xs text-slate-400">
+                No activity recorded in the last 7 days.
+              </div>
+            ) : (
+              <div className="pt-2">
+                <div className="h-44 flex items-end justify-between gap-2 sm:gap-3 px-1 border-b border-slate-200">
+                  {dailyTrend.map((day) => {
+                    const roomHeightPct =
+                      day.roomUsers > 0
+                        ? Math.max(10, Math.round((day.roomUsers / maxTrendBar) * 100))
+                        : 0;
+                    const laptopHeightPct =
+                      day.laptopLoans > 0
+                        ? Math.max(10, Math.round((day.laptopLoans / maxTrendBar) * 100))
+                        : 0;
+
+                    return (
+                      <div
+                        key={day.date}
+                        className="flex-1 h-full flex flex-col items-center justify-end gap-1 group"
+                      >
+                        <div className="w-full h-full flex items-end justify-center gap-1 pb-0.5">
+                          <div className="flex-1 max-w-[18px] h-full flex flex-col items-center justify-end">
+                            {day.roomUsers > 0 && (
+                              <span className="text-[10px] font-semibold text-slate-600 mb-0.5 tabular-nums">
+                                {day.roomUsers}
+                              </span>
+                            )}
+                            <div
+                              title={`${day.label}: ${day.roomUsers} room users (${day.roomBookings} bookings)`}
+                              className="w-full rounded-t bg-[#8B1515] group-hover:bg-[#721111] transition-all min-h-[2px]"
+                              style={{ height: roomHeightPct ? `${roomHeightPct}%` : '2px', opacity: day.roomUsers > 0 ? 1 : 0.15 }}
+                            />
+                          </div>
+
+                          <div className="flex-1 max-w-[18px] h-full flex flex-col items-center justify-end">
+                            {day.laptopLoans > 0 && (
+                              <span className="text-[10px] font-semibold text-amber-700 mb-0.5 tabular-nums">
+                                {day.laptopLoans}
+                              </span>
+                            )}
+                            <div
+                              title={`${day.label}: ${day.laptopLoans} laptop loans`}
+                              className="w-full rounded-t bg-amber-500 group-hover:bg-amber-600 transition-all min-h-[2px]"
+                              style={{ height: laptopHeightPct ? `${laptopHeightPct}%` : '2px', opacity: day.laptopLoans > 0 ? 1 : 0.15 }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 sm:gap-3 px-1 pt-2">
+                  {dailyTrend.map((day) => (
+                    <div key={day.date} className="flex-1 text-center">
+                      <div className="text-[11px] font-medium text-slate-700">{day.shortDay}</div>
+                      <div className="text-[10px] text-slate-400">{day.label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Usage by Course / Program */}
+          <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-[#8B1515]" />
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-950">Usage by Course</h2>
+                  <p className="text-[11px] text-slate-500">Top student programs across desks</p>
+                </div>
+              </div>
+              <Link
+                href="/admin/reports"
+                className="text-xs font-medium text-[#8B1515] hover:underline"
+              >
+                Full report
+              </Link>
+            </div>
+
+            {topCourses.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                No course usage recorded yet.
+              </div>
+            ) : (
+              <div className="space-y-3 flex-1">
+                {topCourses.map((c) => {
+                  const roomPct = Math.round((c.roomUsers / maxCourseUsers) * 100);
+                  const laptopPct = Math.round((c.laptopLoans / maxCourseUsers) * 100);
+                  return (
+                    <div key={c.course} className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-slate-900">{c.course}</span>
+                          {c.department && c.department !== '—' && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                              {c.department}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-600 tabular-nums shrink-0">
+                          <span className="font-semibold text-slate-900">{c.totalUsers}</span> users (
+                          {c.roomUsers} room, {c.laptopLoans} laptop)
+                        </div>
+                      </div>
+                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden flex">
+                        {c.roomUsers > 0 && (
+                          <div
+                            className="h-full bg-[#8B1515]"
+                            style={{ width: `${Math.max(4, roomPct)}%` }}
+                          />
+                        )}
+                        {c.laptopLoans > 0 && (
+                          <div
+                            className="h-full bg-amber-500"
+                            style={{ width: `${Math.max(4, laptopPct)}%` }}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Room Utilization & Study Purposes */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#8B1515]" />
+                <h3 className="text-sm font-semibold text-slate-900">Room Utilization</h3>
+              </div>
+              <span className="text-[11px] text-slate-500">All recorded sessions</span>
+            </div>
+
+            {roomUsage.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">
+                No room usage recorded yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {roomUsage.map((r) => (
+                  <div key={r.roomId} className="space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-medium text-slate-900 truncate">{r.name}</span>
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                          {r.roomNumber}
+                        </span>
+                        {r.hasTimeEnded ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-orange-50 text-orange-800 font-medium">
+                            Time Ended
+                          </span>
+                        ) : r.isOccupiedNow ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">
+                            In Session
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="text-[11px] text-slate-600 tabular-nums shrink-0">
+                        <strong className="text-slate-900">{r.totalUsers}</strong> students •{' '}
+                        {r.bookingsCount} bookings
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[#8B1515] rounded-full"
+                        style={{
+                          width:
+                            r.totalUsers > 0
+                              ? `${Math.max(5, Math.round((r.totalUsers / maxRoomUsers) * 100))}%`
+                              : '0%',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-amber-600" />
+                <h3 className="text-sm font-semibold text-slate-900">Study Purposes</h3>
+              </div>
+              <span className="text-[11px] text-slate-500">Top room booking reasons</span>
+            </div>
+
+            {topPurposes.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">
+                No study purposes recorded yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {topPurposes.map((p) => (
+                  <div key={p.purpose} className="space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-slate-800 truncate">{p.purpose}</span>
+                      <span className="text-[11px] font-semibold text-slate-900 tabular-nums shrink-0">
+                        {p.count} {p.count === 1 ? 'session' : 'sessions'}
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-amber-500 rounded-full"
+                        style={{
+                          width: `${Math.max(6, Math.round((p.count / maxPurposeCount) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Discussion Rooms Section */}
         <section className="space-y-3.5">
@@ -415,7 +832,11 @@ export default function DashboardView() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {rooms.map((room) => {
-                const isAvailable = room.status === 'available';
+                const isRoomEnabled = room.status === 'available';
+                const liveUsage = roomUsageById.get(room._id);
+                const isOccupied = Boolean(liveUsage?.isOccupiedNow);
+                const hasEnded = Boolean(liveUsage?.hasTimeEnded);
+
                 return (
                   <div
                     key={room._id}
@@ -433,25 +854,39 @@ export default function DashboardView() {
                           <p className="text-xs text-slate-500 mt-0.5">{room.location}</p>
                         </div>
 
-                        <span
-                          className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md ${
-                            isAvailable
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-amber-50 text-amber-800'
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isAvailable ? 'bg-emerald-500' : 'bg-amber-500'
-                            }`}
-                          />
-                          {isAvailable ? 'Available' : 'Unavailable'}
-                        </span>
+                        {!isRoomEnabled ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            Unavailable
+                          </span>
+                        ) : hasEnded ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-orange-50 text-orange-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                            Time Ended
+                          </span>
+                        ) : isOccupied ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-rose-50 text-[#8B1515]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#8B1515]" />
+                            In Session
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Available
+                          </span>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-xs text-slate-600">
-                        <Users className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Up to {room.capacity} students</span>
+                      <div className="flex items-center justify-between text-xs text-slate-600">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Up to {room.capacity} students</span>
+                        </span>
+                        {liveUsage && liveUsage.bookingsCount > 0 && (
+                          <span className="text-[11px] text-slate-500 tabular-nums">
+                            {liveUsage.bookingsCount} total bookings
+                          </span>
+                        )}
                       </div>
 
                       {room.facilities && room.facilities.length > 0 && (
@@ -622,7 +1057,8 @@ export default function DashboardView() {
                           {rb.roomId?.name || 'Room'} • {rb.borrowerName}
                         </div>
                         <div className="text-[11px] text-slate-500 truncate">
-                          {rb.courseAndYear || (rb.borrowerId ? `ID: ${rb.borrowerId}` : '')} • {rb.purpose}
+                          {rb.courseAndYear || (rb.borrowerId ? `ID: ${rb.borrowerId}` : '')} •{' '}
+                          {rb.purpose}
                         </div>
                       </div>
                       <span
@@ -679,17 +1115,18 @@ export default function DashboardView() {
         </section>
       </div>
 
-      {/* Quick Booking Modal */}
+      {/* Quick Room Booking Modal */}
       {showBookModal && selectedRoomForBooking && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-2xl w-full p-5 shadow-xl border border-slate-200 space-y-3 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-2xl w-full p-5 shadow-xl border border-slate-200 space-y-3">
             <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
               <div>
                 <h3 className="font-semibold text-base text-slate-950">
                   Book {selectedRoomForBooking.name}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {selectedRoomForBooking.roomNumber} • Up to {selectedRoomForBooking.capacity} students
+                  {selectedRoomForBooking.roomNumber} • Up to {selectedRoomForBooking.capacity}{' '}
+                  students
                 </p>
               </div>
               <button
@@ -777,7 +1214,9 @@ export default function DashboardView() {
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Student ID Number *</label>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Student ID Number *
+                  </label>
                   <input
                     type="text"
                     required
@@ -841,7 +1280,9 @@ export default function DashboardView() {
                     <option value="">Select course...</option>
                     {policies.courses
                       .filter(
-                        (c) => !checkoutFormData.department || c.department === checkoutFormData.department
+                        (c) =>
+                          !checkoutFormData.department ||
+                          c.department === checkoutFormData.department
                       )
                       .map((c) => (
                         <option key={c.code} value={c.code}>
