@@ -2,8 +2,13 @@ import mongoose, { Schema, Model } from 'mongoose';
 
 export interface ILaptopLoan {
   laptopId: mongoose.Types.ObjectId;
+  laptopBarcode?: string;
   borrowerName: string;
+  borrowerLastName?: string;
+  borrowerFirstName?: string;
+  borrowerMiddleInitial?: string;
   borrowerId: string;
+  borrowerAddress?: string;
   department?: string;
   course?: string;
   yearLevel?: string;
@@ -27,8 +32,13 @@ export interface ILaptopLoan {
 const LaptopLoanSchema = new Schema<ILaptopLoan>(
   {
     laptopId: { type: Schema.Types.ObjectId, ref: 'Laptop', required: true, index: true },
+    laptopBarcode: { type: String, trim: true, uppercase: true, default: '' },
     borrowerName: { type: String, required: true, trim: true },
+    borrowerLastName: { type: String, trim: true, default: '' },
+    borrowerFirstName: { type: String, trim: true, default: '' },
+    borrowerMiddleInitial: { type: String, trim: true, default: '' },
     borrowerId: { type: String, required: true, trim: true, uppercase: true, index: true },
+    borrowerAddress: { type: String, trim: true, default: '' },
     department: { type: String, trim: true, uppercase: true, default: '' },
     course: { type: String, trim: true, uppercase: true, default: '' },
     yearLevel: { type: String, trim: true, default: '' },

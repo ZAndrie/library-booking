@@ -26,6 +26,7 @@ export async function getLaptops(req: NextRequest) {
     if (search) {
       filter.$or = [
         { assetTag: { $regex: search.trim(), $options: 'i' } },
+        { barcode: { $regex: search.trim(), $options: 'i' } },
         { brand: { $regex: search.trim(), $options: 'i' } },
         { model: { $regex: search.trim(), $options: 'i' } },
         { serialNumber: { $regex: search.trim(), $options: 'i' } },
@@ -57,6 +58,7 @@ export async function createLaptop(req: NextRequest) {
     const body = await req.json();
     const {
       assetTag,
+      barcode,
       serialNumber,
       brand,
       model,
@@ -95,6 +97,7 @@ export async function createLaptop(req: NextRequest) {
 
     const laptop = await Laptop.create({
       assetTag: assetTag.toUpperCase().trim(),
+      barcode: barcode ? String(barcode).toUpperCase().trim() : assetTag.toUpperCase().trim(),
       serialNumber: serialNumber.toUpperCase().trim(),
       brand: brand.trim(),
       model: model.trim(),
@@ -167,6 +170,9 @@ export async function updateLaptop(id: string, req: NextRequest) {
         );
       }
       updatePayload.assetTag = normalizedTag;
+    }
+    if (body.barcode !== undefined) {
+      updatePayload.barcode = String(body.barcode).toUpperCase().trim();
     }
     if (body.serialNumber !== undefined) {
       const normalizedSerial = String(body.serialNumber).toUpperCase().trim();

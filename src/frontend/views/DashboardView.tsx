@@ -7,6 +7,11 @@ import RoomBookingFormFields, {
   createDynamicBookingState,
   buildBookingPurpose,
 } from '@/frontend/components/RoomBookingFormFields';
+import LaptopLendingFormFields, {
+  LaptopLendingFormState,
+  createInitialLaptopLendingState,
+  formatBorrowerDisplayName,
+} from '@/frontend/components/LaptopLendingFormFields';
 import {
   DoorOpen,
   Laptop,
@@ -51,6 +56,7 @@ interface Room {
 interface LaptopItem {
   _id: string;
   assetTag: string;
+  barcode?: string;
   brand: string;
   model: string;
   specs: string;
@@ -142,16 +148,9 @@ export default function DashboardView() {
   // Quick Laptop Lending Modal
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [selectedLaptopForCheckout, setSelectedLaptopForCheckout] = useState<LaptopItem | null>(null);
-  const [checkoutFormData, setCheckoutFormData] = useState({
-    borrowerName: '',
-    borrowerId: '',
-    department: '',
-    course: '',
-    yearLevel: '',
-    borrowerEmail: '',
-    dueTime: '17:00',
-    notes: '',
-  });
+  const [checkoutFormData, setCheckoutFormData] = useState<LaptopLendingFormState>(() =>
+    createInitialLaptopLendingState()
+  );
   const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
 
   const [currentDateFormatted, setCurrentDateFormatted] = useState('');
@@ -293,16 +292,7 @@ export default function DashboardView() {
 
   const handleOpenCheckoutModal = (laptop: LaptopItem) => {
     setSelectedLaptopForCheckout(laptop);
-    setCheckoutFormData({
-      borrowerName: '',
-      borrowerId: '',
-      department: '',
-      course: '',
-      yearLevel: '',
-      borrowerEmail: '',
-      dueTime: policies.operatingHoursEnd,
-      notes: '',
-    });
+    setCheckoutFormData(createInitialLaptopLendingState(policies.operatingHoursEnd, laptop));
     setShowCheckoutModal(true);
   };
 
@@ -311,22 +301,35 @@ export default function DashboardView() {
     if (!selectedLaptopForCheckout) return;
     setCheckoutSubmitting(true);
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const dueDateTime = new Date(`${todayStr}T${checkoutFormData.dueTime}:00`);
+      const borrowedDateTime = new Date(
+        `${checkoutFormData.borrowedDate}T${checkoutFormData.borrowedTime}:00`
+      );
+      const dueDateTime = new Date(`${checkoutFormData.dueDate}T${checkoutFormData.dueTime}:00`);
+      const composedName = formatBorrowerDisplayName(
+        checkoutFormData.lastName,
+        checkoutFormData.firstName,
+        checkoutFormData.middleInitial
+      );
 
       const res = await fetch('/api/laptop-loans', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           laptopId: selectedLaptopForCheckout._id,
-          borrowerName: checkoutFormData.borrowerName,
+          laptopBarcode: checkoutFormData.laptopBarcode,
+          borrowerName: composedName,
+          borrowerLastName: checkoutFormData.lastName,
+          borrowerFirstName: checkoutFormData.firstName,
+          borrowerMiddleInitial: checkoutFormData.middleInitial,
           borrowerId: checkoutFormData.borrowerId,
+          borrowerAddress: checkoutFormData.borrowerAddress,
+          borrowerContact: checkoutFormData.borrowerContact,
           department: checkoutFormData.department || undefined,
           course: checkoutFormData.course || undefined,
           yearLevel: checkoutFormData.yearLevel || undefined,
-          borrowerEmail: checkoutFormData.borrowerEmail,
+          borrowedAt: borrowedDateTime.toISOString(),
           dueAt: dueDateTime.toISOString(),
-          checkoutNotes: checkoutFormData.notes,
+          checkoutNotes: checkoutFormData.checkoutNotes,
           checkoutAccessories: selectedLaptopForCheckout.accessoriesIncluded || ['Charger'],
         }),
       });
@@ -336,7 +339,7 @@ export default function DashboardView() {
         toast.error(data.error || 'Could not lend laptop', 'Borrowing Failed');
       } else {
         toast.success(
-          `Laptop ${selectedLaptopForCheckout.assetTag} lent to ${checkoutFormData.borrowerName}.`,
+          `Laptop ${selectedLaptopForCheckout.assetTag} lent to ${composedName}.`,
           'Laptop Lent Out'
         );
         setShowCheckoutModal(false);
@@ -1178,7 +1181,7 @@ export default function DashboardView() {
       {/* Quick Laptop Lending Modal */}
       {showCheckoutModal && selectedLaptopForCheckout && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full p-5 shadow-xl border border-slate-200 space-y-3.5 max-h-[95vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
               <div>
                 <h3 className="font-semibold text-base text-slate-950">
@@ -1198,159 +1201,12 @@ export default function DashboardView() {
               </button>
             </div>
 
-            <form onSubmit={handleQuickCheckoutSubmit} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Student Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={checkoutFormData.borrowerName}
-                    onChange={(e) =>
-                      setCheckoutFormData({ ...checkoutFormData, borrowerName: e.target.value })
-                    }
-                    placeholder="e.g. Maria Santos"
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Student ID Number *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={checkoutFormData.borrowerId}
-                    onChange={(e) =>
-                      setCheckoutFormData({ ...checkoutFormData, borrowerId: e.target.value })
-                    }
-                    placeholder="e.g. 2026-99381"
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Department</label>
-                  <select
-                    value={checkoutFormData.department}
-                    onChange={(e) => {
-                      const nextDept = e.target.value;
-                      const matchedCourse = policies.courses.find(
-                        (c) => c.code === checkoutFormData.course
-                      );
-                      const keepCourse =
-                        !nextDept || !matchedCourse || matchedCourse.department === nextDept;
-                      setCheckoutFormData({
-                        ...checkoutFormData,
-                        department: nextDept,
-                        course: keepCourse ? checkoutFormData.course : '',
-                      });
-                    }}
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                  >
-                    <option value="">All Departments</option>
-                    {policies.departments.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.code}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Course / Program *
-                  </label>
-                  <select
-                    required
-                    value={checkoutFormData.course}
-                    onChange={(e) => {
-                      const nextCourse = e.target.value;
-                      const matched = policies.courses.find((c) => c.code === nextCourse);
-                      setCheckoutFormData({
-                        ...checkoutFormData,
-                        course: nextCourse,
-                        department: matched ? matched.department : checkoutFormData.department,
-                      });
-                    }}
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                  >
-                    <option value="">Select course...</option>
-                    {policies.courses
-                      .filter(
-                        (c) =>
-                          !checkoutFormData.department ||
-                          c.department === checkoutFormData.department
-                      )
-                      .map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.code}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Year Level *</label>
-                  <select
-                    required
-                    value={checkoutFormData.yearLevel}
-                    onChange={(e) =>
-                      setCheckoutFormData({ ...checkoutFormData, yearLevel: e.target.value })
-                    }
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                  >
-                    <option value="">Select year...</option>
-                    {policies.yearLevels.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Email (optional)</label>
-                  <input
-                    type="email"
-                    value={checkoutFormData.borrowerEmail}
-                    onChange={(e) =>
-                      setCheckoutFormData({ ...checkoutFormData, borrowerEmail: e.target.value })
-                    }
-                    placeholder="student@cjc.edu.ph"
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Due Time Today *</label>
-                  <input
-                    type="time"
-                    required
-                    value={checkoutFormData.dueTime}
-                    onChange={(e) =>
-                      setCheckoutFormData({ ...checkoutFormData, dueTime: e.target.value })
-                    }
-                    className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Notes (optional)</label>
-                <input
-                  type="text"
-                  value={checkoutFormData.notes}
-                  onChange={(e) =>
-                    setCheckoutFormData({ ...checkoutFormData, notes: e.target.value })
-                  }
-                  placeholder="e.g. Includes charger and sleeve"
-                  className="w-full bg-white border border-slate-300 rounded-lg p-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-                />
-              </div>
+            <form onSubmit={handleQuickCheckoutSubmit} className="space-y-3 text-xs">
+              <LaptopLendingFormFields
+                formData={checkoutFormData}
+                setFormData={setCheckoutFormData}
+                policies={policies}
+              />
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button

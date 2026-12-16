@@ -48,7 +48,7 @@ export async function getLaptopLoans(req: NextRequest) {
     }
 
     const loans = await LaptopLoan.find(filter)
-      .populate('laptopId', 'assetTag brand model serialNumber condition location')
+      .populate('laptopId', 'assetTag barcode brand model serialNumber condition location')
       .populate('staffIssuerId', 'name employeeId')
       .populate('staffReceiverId', 'name employeeId')
       .sort({ borrowedAt: -1 })
@@ -99,25 +99,42 @@ export async function createLaptopLoan(req: NextRequest) {
     const body = await req.json();
     const {
       laptopId,
+      laptopBarcode,
       borrowerName,
+      borrowerLastName,
+      borrowerFirstName,
+      borrowerMiddleInitial,
       borrowerId,
+      borrowerAddress,
       department,
       course,
       yearLevel,
       courseAndYear,
       borrowerEmail,
       borrowerContact,
+      borrowedAt,
       dueAt,
       checkoutAccessories,
       checkoutNotes,
     } = body;
 
-    if (!laptopId || !borrowerName || !borrowerId || !dueAt) {
+    const cleanLast = String(borrowerLastName || '').trim();
+    const cleanFirst = String(borrowerFirstName || '').trim();
+    const cleanMiddle = String(borrowerMiddleInitial || '').trim().replace(/\.+$/, '');
+    const composedName =
+      cleanLast && cleanFirst
+        ? `${cleanLast}, ${cleanFirst}${cleanMiddle ? ` ${cleanMiddle}.` : ''}`
+        : String(borrowerName || '').trim();
+
+    if (!laptopId || !composedName || !borrowerId || !dueAt) {
       return NextResponse.json(
-        { error: 'Laptop, Borrower Name, Student ID, and Return Time are required.' },
+        { error: 'Laptop, Student Name, Student ID Number, and Return Time are required.' },
         { status: 400 }
       );
     }
+
+    const borrowedDate = borrowedAt ? new Date(borrowedAt) : new Date();
+    const resolvedBorrowedAt = isNaN(borrowedDate.getTime()) ? new Date() : borrowedDate;
 
     const dueDate = new Date(dueAt);
     if (isNaN(dueDate.getTime()) || dueDate <= new Date()) {
@@ -165,17 +182,28 @@ export async function createLaptopLoan(req: NextRequest) {
       settings.yearLevels
     );
 
+    const resolvedBarcode = String(
+      (laptopBarcode && String(laptopBarcode).trim()) || laptop.barcode || laptop.assetTag || ''
+    )
+      .toUpperCase()
+      .trim();
+
     const loan = await LaptopLoan.create({
       laptopId: laptop._id,
-      borrowerName: borrowerName.trim(),
+      laptopBarcode: resolvedBarcode,
+      borrowerName: composedName,
+      borrowerLastName: cleanLast,
+      borrowerFirstName: cleanFirst,
+      borrowerMiddleInitial: cleanMiddle,
       borrowerId: borrowerId.toUpperCase().trim(),
+      borrowerAddress: borrowerAddress ? String(borrowerAddress).trim() : '',
       department: normalizedAcademic.department,
       course: normalizedAcademic.course,
       yearLevel: normalizedAcademic.yearLevel,
       courseAndYear: normalizedAcademic.courseAndYear,
       borrowerEmail: borrowerEmail ? borrowerEmail.trim() : undefined,
-      borrowerContact: borrowerContact ? borrowerContact.trim() : undefined,
-      borrowedAt: new Date(),
+      borrowerContact: borrowerContact ? String(borrowerContact).trim() : undefined,
+      borrowedAt: resolvedBorrowedAt,
       dueAt: dueDate,
       status: 'active',
       staffIssuerId: user.id,

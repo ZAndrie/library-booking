@@ -2,6 +2,7 @@ import mongoose, { Schema, Model } from 'mongoose';
 
 export interface ILaptop {
   assetTag: string;
+  barcode?: string;
   serialNumber: string;
   brand: string;
   model: string;
@@ -18,6 +19,7 @@ export interface ILaptop {
 const LaptopSchema = new Schema<ILaptop>(
   {
     assetTag: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    barcode: { type: String, uppercase: true, trim: true, default: '' },
     serialNumber: { type: String, required: true, unique: true, uppercase: true, trim: true },
     brand: { type: String, required: true, trim: true },
     model: { type: String, required: true, trim: true },
