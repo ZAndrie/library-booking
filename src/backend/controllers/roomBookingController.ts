@@ -62,9 +62,17 @@ export async function getRoomBookings(req: NextRequest) {
       query.limit(200);
     }
 
-    const bookings = await query.lean();
+    const includeRooms = searchParams.get('includeRooms') === '1';
+    const [bookings, rooms] = await Promise.all([
+      query.lean(),
+      includeRooms ? Room.find().sort({ roomNumber: 1 }).lean() : Promise.resolve(undefined),
+    ]);
 
-    return NextResponse.json({ success: true, bookings });
+    return NextResponse.json({
+      success: true,
+      bookings,
+      ...(includeRooms ? { rooms } : {}),
+    });
   } catch (error: any) {
     console.error('getRoomBookings error:', error);
     if (process.env.VERCEL || process.env.NODE_ENV === 'production') {

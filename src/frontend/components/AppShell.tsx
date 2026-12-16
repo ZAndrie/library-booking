@@ -249,7 +249,7 @@ export default function AppShell({ children }: AppShellProps) {
       }
     };
 
-    pollActiveRecords();
+    const initialTimer = setTimeout(pollActiveRecords, 1200);
     const handleRefreshEvent = () => {
       pollActiveRecords();
     };
@@ -261,6 +261,7 @@ export default function AppShell({ children }: AppShellProps) {
 
     return () => {
       cancelled = true;
+      clearTimeout(initialTimer);
       if (typeof window !== 'undefined') {
         window.removeEventListener('lirc-monitor-refresh', handleRefreshEvent);
       }

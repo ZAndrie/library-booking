@@ -9,8 +9,10 @@ export interface ClientUserProfile {
   portal?: 'rooms' | 'laptops';
 }
 
-const USER_CACHE_KEY = 'lirc_desk_user';
-const CLIENT_CACHE_TTL_MS = 30_000;
+const USER_CACHE_KEY = 'lirc_desk_user_v2';
+const POLICIES_CACHE_KEY = 'lirc_desk_policies_v1';
+const USER_CACHE_TTL_MS = 120_000;
+const POLICIES_CACHE_TTL_MS = 120_000;
 
 let cachedUser: ClientUserProfile | null = null;
 let userFetchedAt = 0;
@@ -26,8 +28,12 @@ export function getStoredClientUser(): ClientUserProfile | null {
   try {
     const raw = sessionStorage.getItem(USER_CACHE_KEY);
     if (raw) {
-      cachedUser = JSON.parse(raw) as ClientUserProfile;
-      return cachedUser;
+      const parsed = JSON.parse(raw) as { user: ClientUserProfile; fetchedAt: number };
+      if (parsed?.user?.id) {
+        cachedUser = parsed.user;
+        userFetchedAt = Number(parsed.fetchedAt || 0);
+        return cachedUser;
+      }
     }
   } catch {
     // Ignore malformed cache
@@ -42,6 +48,7 @@ export function clearClientUserCache() {
   if (typeof window !== 'undefined') {
     try {
       sessionStorage.removeItem(USER_CACHE_KEY);
+      sessionStorage.removeItem('lirc_desk_user');
     } catch {
       // Ignore storage error
     }
@@ -49,8 +56,11 @@ export function clearClientUserCache() {
 }
 
 export async function fetchClientUser(force = false): Promise<ClientUserProfile | null> {
+  if (!cachedUser) {
+    getStoredClientUser();
+  }
   const now = Date.now();
-  if (!force && cachedUser && now - userFetchedAt < CLIENT_CACHE_TTL_MS) {
+  if (!force && cachedUser && now - userFetchedAt < USER_CACHE_TTL_MS) {
     return cachedUser;
   }
   if (!force && userInFlight) {
@@ -70,7 +80,10 @@ export async function fetchClientUser(force = false): Promise<ClientUserProfile 
         userFetchedAt = Date.now();
         if (typeof window !== 'undefined') {
           try {
-            sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+            sessionStorage.setItem(
+              USER_CACHE_KEY,
+              JSON.stringify({ user, fetchedAt: userFetchedAt })
+            );
           } catch {
             // Ignore storage quota errors
           }
@@ -78,7 +91,7 @@ export async function fetchClientUser(force = false): Promise<ClientUserProfile 
       }
       return user;
     })
-    .catch(() => null)
+    .catch(() => cachedUser)
     .finally(() => {
       userInFlight = null;
     });
@@ -86,15 +99,44 @@ export async function fetchClientUser(force = false): Promise<ClientUserProfile 
   return userInFlight;
 }
 
+export function getStoredClientPolicies(): SystemPolicyData | null {
+  if (cachedPolicies) return cachedPolicies;
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(POLICIES_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { policies: SystemPolicyData; fetchedAt: number };
+      if (parsed?.policies) {
+        cachedPolicies = parsed.policies;
+        policiesFetchedAt = Number(parsed.fetchedAt || 0);
+        return cachedPolicies;
+      }
+    }
+  } catch {
+    // Ignore malformed cache
+  }
+  return null;
+}
+
 export function invalidateClientPolicies() {
   cachedPolicies = null;
   policiesFetchedAt = 0;
   policiesInFlight = null;
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.removeItem(POLICIES_CACHE_KEY);
+    } catch {
+      // Ignore storage error
+    }
+  }
 }
 
 export async function fetchClientPolicies(force = false): Promise<SystemPolicyData> {
+  if (!cachedPolicies) {
+    getStoredClientPolicies();
+  }
   const now = Date.now();
-  if (!force && cachedPolicies && now - policiesFetchedAt < CLIENT_CACHE_TTL_MS) {
+  if (!force && cachedPolicies && now - policiesFetchedAt < POLICIES_CACHE_TTL_MS) {
     return cachedPolicies;
   }
   if (!force && policiesInFlight) {
@@ -103,9 +145,9 @@ export async function fetchClientPolicies(force = false): Promise<SystemPolicyDa
 
   policiesInFlight = fetch('/api/admin/settings')
     .then(async (res) => {
-      if (!res.ok) return DEFAULT_SYSTEM_POLICIES;
+      if (!res.ok) return cachedPolicies || DEFAULT_SYSTEM_POLICIES;
       const d = await res.json();
-      if (!d?.setting) return DEFAULT_SYSTEM_POLICIES;
+      if (!d?.setting) return cachedPolicies || DEFAULT_SYSTEM_POLICIES;
       const next: SystemPolicyData = {
         minRoomCapacity: d.setting.minRoomCapacity ?? DEFAULT_SYSTEM_POLICIES.minRoomCapacity,
         maxRoomCapacity: d.setting.maxRoomCapacity ?? DEFAULT_SYSTEM_POLICIES.maxRoomCapacity,
@@ -132,9 +174,19 @@ export async function fetchClientPolicies(force = false): Promise<SystemPolicyDa
       };
       cachedPolicies = next;
       policiesFetchedAt = Date.now();
+      if (typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem(
+            POLICIES_CACHE_KEY,
+            JSON.stringify({ policies: next, fetchedAt: policiesFetchedAt })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
       return next;
     })
-    .catch(() => DEFAULT_SYSTEM_POLICIES)
+    .catch(() => cachedPolicies || DEFAULT_SYSTEM_POLICIES)
     .finally(() => {
       policiesInFlight = null;
     });

@@ -40,8 +40,14 @@ export async function getDashboardStats() {
       recentRoomBookings,
       recentLaptopLoans,
     ] = await Promise.all([
-      Room.find().select('name roomNumber status').lean(),
-      Laptop.find().select('status').lean(),
+      Room.find()
+        .select('name roomNumber capacity facilities status location notes')
+        .sort({ roomNumber: 1 })
+        .lean(),
+      Laptop.find()
+        .select('assetTag barcode brand model specs status condition location accessoriesIncluded')
+        .sort({ assetTag: 1 })
+        .lean(),
       getEffectiveSystemSettings(),
       RoomBooking.find({ status: { $in: ['active', 'completed'] } })
         .select('roomId department course courseAndYear attendeesCount purposes purpose startTime endTime status')
@@ -312,6 +318,8 @@ export async function getDashboardStats() {
       },
       recentRoomBookings,
       recentLaptopLoans,
+      rooms: allRooms,
+      laptops: laptopStatuses,
     });
   } catch (error: any) {
     console.error('getDashboardStats error:', error);

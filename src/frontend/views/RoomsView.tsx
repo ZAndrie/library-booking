@@ -15,6 +15,7 @@ import {
 import {
   fetchClientPolicies,
   fetchClientUser,
+  getStoredClientPolicies,
   getStoredClientUser,
 } from '@/lib/clientDataCache';
 import { useToast } from '@/frontend/components/ToastProvider';
@@ -71,9 +72,12 @@ export default function RoomsView() {
   const [activeTab, setActiveTab] = useState<'schedule' | 'archive' | 'rooms'>('schedule');
   const [rooms, setRooms] = useState<Room[]>([]);
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
-  const [policies, setPolicies] = useState<SystemPolicyData>(DEFAULT_SYSTEM_POLICIES);
+  const [policies, setPolicies] = useState<SystemPolicyData>(
+    () => getStoredClientPolicies() || DEFAULT_SYSTEM_POLICIES
+  );
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
   const [loading, setLoading] = useState(true);
+  const hasLoadedRoomsRef = React.useRef(false);
 
   useEffect(() => {
     const ticker = setInterval(() => setNowTick(new Date()), 20_000);
@@ -242,13 +246,27 @@ export default function RoomsView() {
       const queryParams = new URLSearchParams();
       if (selectedDate) queryParams.set('date', selectedDate);
       if (roomFilter && roomFilter !== 'all') queryParams.set('roomId', roomFilter);
+      const shouldIncludeRooms = !hasLoadedRoomsRef.current;
+      if (shouldIncludeRooms) queryParams.set('includeRooms', '1');
 
       const res = await fetch(`/api/room-bookings?${queryParams.toString()}`);
       if (res.ok) {
         const data = await res.json();
         setBookings(data.bookings || []);
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        if (shouldIncludeRooms && Array.isArray(data.rooms)) {
+          hasLoadedRoomsRef.current = true;
+          const loadedRooms: Room[] = data.rooms;
+          setRooms(loadedRooms);
+          if (typeof window !== 'undefined') {
+            const editId = new URLSearchParams(window.location.search).get('editRoomId');
+            if (editId) {
+              const match = loadedRooms.find((r) => r._id === editId);
+              if (match) {
+                setActiveTab('rooms');
+                openEditRoomModal(match);
+              }
+            }
+          }
         }
       }
     } catch (err) {
@@ -257,10 +275,6 @@ export default function RoomsView() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchRooms();
-  }, []);
 
   useEffect(() => {
     fetchBookings();
@@ -326,6 +340,9 @@ export default function RoomsView() {
         setShowBookingModal(false);
         setBookingFormData(createDynamicBookingState('', policies.maxSlotDurationHours));
         fetchBookings();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        }
       }
     } catch (err: any) {
       const msg = err.message || 'Could not save booking.';
@@ -428,6 +445,9 @@ export default function RoomsView() {
           newStatus === 'completed' ? 'Checked Out' : 'Booking Updated'
         );
         fetchBookings();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'Could not update booking');
@@ -451,6 +471,9 @@ export default function RoomsView() {
       } else {
         toast.success(`Added +${extensionMinutes} minutes to this session.`, 'Time Extended');
         fetchBookings();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'Could not extend time');

@@ -38,6 +38,7 @@ import {
 import {
   fetchClientPolicies,
   fetchClientUser,
+  getStoredClientPolicies,
   getStoredClientUser,
 } from '@/lib/clientDataCache';
 import { useToast } from '@/frontend/components/ToastProvider';
@@ -133,7 +134,9 @@ export default function DashboardView() {
   const [laptops, setLaptops] = useState<LaptopItem[]>([]);
   const [recentRooms, setRecentRooms] = useState<any[]>([]);
   const [recentLaptops, setRecentLaptops] = useState<any[]>([]);
-  const [policies, setPolicies] = useState<SystemPolicyData>(DEFAULT_SYSTEM_POLICIES);
+  const [policies, setPolicies] = useState<SystemPolicyData>(
+    () => getStoredClientPolicies() || DEFAULT_SYSTEM_POLICIES
+  );
   const [loading, setLoading] = useState(true);
 
   // Quick Room Booking Modal
@@ -169,10 +172,8 @@ export default function DashboardView() {
 
   const fetchDashboardData = async () => {
     try {
-      const [statsRes, roomsRes, laptopsRes, nextPolicies] = await Promise.all([
+      const [statsRes, nextPolicies] = await Promise.all([
         fetch('/api/dashboard/stats'),
-        fetch('/api/rooms'),
-        fetch('/api/laptops'),
         fetchClientPolicies(),
       ]);
 
@@ -182,16 +183,12 @@ export default function DashboardView() {
         setAnalytics(statsData.analytics || null);
         setRecentRooms(statsData.recentRoomBookings || []);
         setRecentLaptops(statsData.recentLaptopLoans || []);
-      }
-
-      if (roomsRes.ok) {
-        const roomsData = await roomsRes.json();
-        setRooms(roomsData.rooms || []);
-      }
-
-      if (laptopsRes.ok) {
-        const laptopsData = await laptopsRes.json();
-        setLaptops(laptopsData.laptops || []);
+        if (Array.isArray(statsData.rooms)) {
+          setRooms(statsData.rooms);
+        }
+        if (Array.isArray(statsData.laptops)) {
+          setLaptops(statsData.laptops);
+        }
       }
 
       setPolicies(nextPolicies);

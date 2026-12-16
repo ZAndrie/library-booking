@@ -328,38 +328,7 @@ export async function getAuditLogs(req: NextRequest) {
 export async function getSystemSettings() {
   try {
     await connectToDatabase();
-    let setting = await Setting.findOne();
-    if (!setting) {
-      setting = await Setting.create({
-        minRoomCapacity: 3,
-        maxRoomCapacity: 15,
-        maxSlotDurationHours: 2,
-        operatingHoursStart: '08:00',
-        operatingHoursEnd: '17:00',
-        overdueGraceMinutes: 15,
-        departments: DEFAULT_ACADEMIC_DEPARTMENTS,
-        courses: DEFAULT_ACADEMIC_COURSES,
-        yearLevels: DEFAULT_YEAR_LEVELS,
-      });
-    } else {
-      let dirty = false;
-      if (!Array.isArray(setting.departments) || setting.departments.length === 0) {
-        setting.departments = DEFAULT_ACADEMIC_DEPARTMENTS;
-        dirty = true;
-      }
-      if (!Array.isArray(setting.courses) || setting.courses.length === 0) {
-        setting.courses = DEFAULT_ACADEMIC_COURSES;
-        dirty = true;
-      }
-      if (!Array.isArray(setting.yearLevels) || setting.yearLevels.length === 0) {
-        setting.yearLevels = DEFAULT_YEAR_LEVELS;
-        dirty = true;
-      }
-      if (dirty) {
-        await setting.save();
-        invalidateSystemSettingsCache();
-      }
-    }
+    const setting = await getEffectiveSystemSettings();
     return NextResponse.json({ success: true, setting });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch settings' }, { status: 500 });

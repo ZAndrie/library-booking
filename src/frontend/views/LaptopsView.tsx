@@ -5,6 +5,7 @@ import { DEFAULT_SYSTEM_POLICIES, SystemPolicyData } from '@/lib/policyUtils';
 import {
   fetchClientPolicies,
   fetchClientUser,
+  getStoredClientPolicies,
   getStoredClientUser,
 } from '@/lib/clientDataCache';
 import { useToast } from '@/frontend/components/ToastProvider';
@@ -79,7 +80,9 @@ export default function LaptopsView() {
   const [activeTab, setActiveTab] = useState<'desk' | 'overdue' | 'archive' | 'inventory'>('desk');
   const [laptops, setLaptops] = useState<LaptopItem[]>([]);
   const [loans, setLoans] = useState<LaptopLoan[]>([]);
-  const [policies, setPolicies] = useState<SystemPolicyData>(DEFAULT_SYSTEM_POLICIES);
+  const [policies, setPolicies] = useState<SystemPolicyData>(
+    () => getStoredClientPolicies() || DEFAULT_SYSTEM_POLICIES
+  );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [loading, setLoading] = useState(true);
 
@@ -223,15 +226,16 @@ export default function LaptopsView() {
     }
   };
 
-  const fetchLoans = async () => {
+  const fetchLoans = async (includeLaptops = false) => {
     try {
       setLoading(true);
-      const res = await fetch('/api/laptop-loans');
+      const url = includeLaptops ? '/api/laptop-loans?includeLaptops=1' : '/api/laptop-loans';
+      const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
         setLoans(data.loans || []);
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        if (includeLaptops && Array.isArray(data.laptops)) {
+          setLaptops(data.laptops);
         }
       }
     } catch (err) {
@@ -260,8 +264,7 @@ export default function LaptopsView() {
   };
 
   useEffect(() => {
-    fetchLaptops();
-    fetchLoans();
+    fetchLoans(true);
   }, []);
 
   const graceMs = (policies.overdueGraceMinutes ?? 0) * 60 * 1000;
@@ -340,8 +343,10 @@ export default function LaptopsView() {
         toast.success(`Laptop lent to ${composedName}.`, 'Laptop Lent Out');
         setShowCheckoutModal(false);
         setCheckoutData(createInitialLaptopLendingState(policies.operatingHoursEnd));
-        fetchLaptops();
-        fetchLoans();
+        fetchLoans(true);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        }
       }
     } catch (err: any) {
       const msg = err.message || 'Could not lend laptop';
@@ -380,8 +385,10 @@ export default function LaptopsView() {
           'Laptop Returned'
         );
         setReturningLoan(null);
-        fetchLaptops();
-        fetchLoans();
+        fetchLoans(true);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lirc-monitor-refresh'));
+        }
       }
     } catch (err: any) {
       const msg = err.message || 'Could not record return';

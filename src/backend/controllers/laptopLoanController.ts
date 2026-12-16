@@ -47,12 +47,17 @@ export async function getLaptopLoans(req: NextRequest) {
       filter.laptopId = laptopId;
     }
 
-    const loans = await LaptopLoan.find(filter)
-      .populate('laptopId', 'assetTag barcode brand model serialNumber condition location')
-      .populate('staffIssuerId', 'name employeeId')
-      .populate('staffReceiverId', 'name employeeId')
-      .sort({ borrowedAt: -1 })
-      .lean();
+    const includeLaptops = searchParams.get('includeLaptops') === '1';
+
+    const [loans, laptops] = await Promise.all([
+      LaptopLoan.find(filter)
+        .populate('laptopId', 'assetTag barcode brand model serialNumber condition location')
+        .populate('staffIssuerId', 'name employeeId')
+        .populate('staffReceiverId', 'name employeeId')
+        .sort({ borrowedAt: -1 })
+        .lean(),
+      includeLaptops ? Laptop.find().sort({ assetTag: 1 }).lean() : Promise.resolve(undefined),
+    ]);
 
     const enrichedLoans = loans.map((loan: any) => {
       const isOverdue =
@@ -63,7 +68,11 @@ export async function getLaptopLoans(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ success: true, loans: enrichedLoans });
+    return NextResponse.json({
+      success: true,
+      loans: enrichedLoans,
+      ...(includeLaptops ? { laptops } : {}),
+    });
   } catch (error: any) {
     console.error('getLaptopLoans error:', error);
     if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
