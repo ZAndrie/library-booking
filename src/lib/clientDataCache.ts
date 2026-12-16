@@ -159,6 +159,13 @@ export async function fetchClientPolicies(force = false): Promise<SystemPolicyDa
           d.setting.operatingHoursEnd || DEFAULT_SYSTEM_POLICIES.operatingHoursEnd,
         overdueGraceMinutes:
           d.setting.overdueGraceMinutes ?? DEFAULT_SYSTEM_POLICIES.overdueGraceMinutes,
+        weeklySchedule:
+          Array.isArray(d.setting.weeklySchedule) && d.setting.weeklySchedule.length > 0
+            ? d.setting.weeklySchedule
+            : DEFAULT_SYSTEM_POLICIES.weeklySchedule,
+        specialDates: Array.isArray(d.setting.specialDates)
+          ? d.setting.specialDates
+          : DEFAULT_SYSTEM_POLICIES.specialDates,
         departments:
           Array.isArray(d.setting.departments) && d.setting.departments.length > 0
             ? d.setting.departments

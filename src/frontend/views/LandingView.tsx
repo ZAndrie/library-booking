@@ -17,6 +17,8 @@ import {
   DEFAULT_SYSTEM_POLICIES,
   SystemPolicyData,
   formatTime12h,
+  formatWeeklyHoursSummary,
+  resolveServiceHoursForDate,
 } from '@/lib/policyUtils';
 import { CardGridSkeleton } from '@/frontend/components/Skeletons';
 
@@ -122,6 +124,14 @@ export default function LandingView() {
               overdueGraceMinutes:
                 json.data.settings.overdueGraceMinutes ??
                 DEFAULT_SYSTEM_POLICIES.overdueGraceMinutes,
+              weeklySchedule:
+                Array.isArray(json.data.settings.weeklySchedule) &&
+                json.data.settings.weeklySchedule.length > 0
+                  ? json.data.settings.weeklySchedule
+                  : DEFAULT_SYSTEM_POLICIES.weeklySchedule,
+              specialDates: Array.isArray(json.data.settings.specialDates)
+                ? json.data.settings.specialDates
+                : DEFAULT_SYSTEM_POLICIES.specialDates,
             });
           }
         }
@@ -229,11 +239,10 @@ export default function LandingView() {
             >
               Hours &amp; Rules
             </a>
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Library Hours</span>
-              <span className="font-medium text-slate-800">
-                Mon–Fri {formatTime12h(policies.operatingHoursStart)} –{' '}
-                {formatTime12h(policies.operatingHoursEnd)}
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
+              <span className="shrink-0">Library Hours</span>
+              <span className="font-medium text-slate-800 text-right">
+                {formatWeeklyHoursSummary(policies)}
               </span>
             </div>
             <Link
@@ -547,13 +556,21 @@ export default function LandingView() {
 
             <div className="p-5 rounded-xl bg-[#F7F7F8] border border-slate-200/80">
               <div className="text-xs font-semibold text-[#8B1515] mb-2">02 • Discussion Rooms</div>
-              <h3 className="text-sm font-semibold text-slate-900">Group Size &amp; Time Limit</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Group Size &amp; Service Hours</h3>
               <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                 Rooms require {policies.minRoomCapacity} to {policies.maxRoomCapacity} students for up to{' '}
                 {policies.maxSlotDurationHours} hour
-                {policies.maxSlotDurationHours === 1 ? '' : 's'} per booking, between{' '}
-                {formatTime12h(policies.operatingHoursStart)} and{' '}
-                {formatTime12h(policies.operatingHoursEnd)}.
+                {policies.maxSlotDurationHours === 1 ? '' : 's'} per booking during service hours ({formatWeeklyHoursSummary(policies)}).
+                {(() => {
+                  const todayHours = resolveServiceHoursForDate(new Date(), policies);
+                  if (!todayHours.isOpen) {
+                    return ` Note: Closed today (${todayHours.note || todayHours.dayLabel}).`;
+                  }
+                  if (todayHours.isSpecialDate) {
+                    return ` Today (${todayHours.note || 'Special Schedule'}): ${formatTime12h(todayHours.openTime)} – ${formatTime12h(todayHours.closeTime)}.`;
+                  }
+                  return '';
+                })()}
               </p>
             </div>
 
@@ -584,9 +601,8 @@ export default function LandingView() {
 
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1 text-slate-500">
-              <Clock className="w-3.5 h-3.5" />
-              Mon–Fri {formatTime12h(policies.operatingHoursStart)} –{' '}
-              {formatTime12h(policies.operatingHoursEnd)}
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>{formatWeeklyHoursSummary(policies)}</span>
             </span>
             <Link
               href="/login"

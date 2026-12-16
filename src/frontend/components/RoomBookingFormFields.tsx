@@ -6,6 +6,7 @@ import {
   DEFAULT_SYSTEM_POLICIES,
   SystemPolicyData,
   formatTime12h,
+  resolveServiceHoursForDate,
 } from '@/lib/policyUtils';
 
 export const ROOM_PURPOSE_CHECKLIST = [
@@ -106,8 +107,13 @@ export function findNextAvailableSlot(
   noSlotsLeftInHours: boolean;
 } {
   const slotMins = Math.max(30, Math.round(policies.maxSlotDurationHours * 60));
-  const openMins = toMinutes(policies.operatingHoursStart);
-  const closeMins = toMinutes(policies.operatingHoursEnd);
+  const resolvedHours = resolveServiceHoursForDate(dateStr, policies);
+  const openMins = toMinutes(
+    resolvedHours.isOpen ? resolvedHours.openTime : policies.operatingHoursStart
+  );
+  const closeMins = toMinutes(
+    resolvedHours.isOpen ? resolvedHours.closeTime : policies.operatingHoursEnd
+  );
   const hasValidHours = openMins >= 0 && closeMins > openMins;
 
   let baseStartMins: number;
@@ -242,6 +248,14 @@ export default function RoomBookingFormFields({
   const activePolicies = policies || DEFAULT_SYSTEM_POLICIES;
   const defaultDurationMins = Math.max(30, Math.round(activePolicies.maxSlotDurationHours * 60));
   const durationLabel = getDurationLabel(formData.startTime, formData.endTime);
+  const selectedDaySchedule = React.useMemo(
+    () =>
+      resolveServiceHoursForDate(
+        formData.date || getLocalDateString(),
+        activePolicies
+      ),
+    [formData.date, activePolicies]
+  );
 
   const [fetchedDayBookings, setFetchedDayBookings] = React.useState<ActiveRoomSlot[]>([]);
   const [slotStatusHint, setSlotStatusHint] = React.useState<{
@@ -294,10 +308,14 @@ export default function RoomBookingFormFields({
         startTime: next.startTime,
         endTime: next.endTime,
       }));
+      const resolvedForDate = resolveServiceHoursForDate(dateStr, activePolicies);
       if (next.noSlotsLeftInHours && next.adjustedFromConflict) {
+        const closingStr = resolvedForDate.isOpen
+          ? resolvedForDate.closeTime
+          : activePolicies.operatingHoursEnd;
         setSlotStatusHint({
           type: 'full',
-          text: `Booked until closing (${formatTime12h(activePolicies.operatingHoursEnd)})`,
+          text: `Booked until closing (${formatTime12h(closingStr)})`,
         });
       } else if (next.adjustedFromConflict) {
         setSlotStatusHint({
@@ -725,10 +743,30 @@ export default function RoomBookingFormFields({
           </div>
         </div>
 
+        {!selectedDaySchedule.isOpen ? (
+          <div className="px-2.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900">
+            Library desk is scheduled closed on {selectedDaySchedule.dayLabel} ({selectedDaySchedule.dateStr})
+            {selectedDaySchedule.note ? ` — ${selectedDaySchedule.note}` : ''}.
+          </div>
+        ) : selectedDaySchedule.isSpecialDate ? (
+          <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-700">
+            Special service hours on {selectedDaySchedule.dateStr}:{' '}
+            <strong>
+              {formatTime12h(selectedDaySchedule.openTime)} –{' '}
+              {formatTime12h(selectedDaySchedule.closeTime)}
+            </strong>
+            {selectedDaySchedule.note ? ` (${selectedDaySchedule.note})` : ''}
+          </div>
+        ) : null}
+
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <span className="block text-[10px] font-semibold text-slate-500 mb-0.5">
-              Start Time (Opens {formatTime12h(activePolicies.operatingHoursStart)})
+              Start Time (
+              {selectedDaySchedule.isOpen
+                ? `Opens ${formatTime12h(selectedDaySchedule.openTime)}`
+                : 'Closed'}
+              )
             </span>
             <input
               type="time"
@@ -749,7 +787,11 @@ export default function RoomBookingFormFields({
           </div>
           <div>
             <span className="block text-[10px] font-semibold text-slate-500 mb-0.5">
-              End Time (Max {activePolicies.maxSlotDurationHours}h • Closes {formatTime12h(activePolicies.operatingHoursEnd)})
+              End Time (Max {activePolicies.maxSlotDurationHours}h •{' '}
+              {selectedDaySchedule.isOpen
+                ? `Closes ${formatTime12h(selectedDaySchedule.closeTime)}`
+                : 'Closed'}
+              )
             </span>
             <input
               type="time"

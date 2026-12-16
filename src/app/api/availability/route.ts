@@ -9,6 +9,7 @@ import {
   formatTime12h,
   getManilaDateString,
   getManilaTimeHHMM,
+  resolveServiceHoursForDate,
 } from '@/lib/policyUtils';
 
 export const dynamic = 'force-dynamic';
@@ -144,13 +145,15 @@ export async function GET() {
       }
     }
 
+    const todaySchedule = resolveServiceHoursForDate(now, settings);
+
     const mappedRooms = rooms.map((room: any) => {
       const roomIdStr = room._id.toString();
       const timing = computeRoomTiming(
         bookingsByRoom.get(roomIdStr) || [],
         now,
-        settings.operatingHoursStart,
-        settings.operatingHoursEnd
+        todaySchedule.isOpen ? todaySchedule.openTime : settings.operatingHoursStart,
+        todaySchedule.isOpen ? todaySchedule.closeTime : settings.operatingHoursEnd
       );
       const isUnderMaintenance = room.status === 'maintenance';
       const isClosed = room.status === 'closed';

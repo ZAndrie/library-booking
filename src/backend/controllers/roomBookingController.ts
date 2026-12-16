@@ -10,6 +10,7 @@ import {
   getManilaDayBounds,
   getManilaTimeHHMM,
   normalizeAcademicInfo,
+  resolveServiceHoursForDate,
 } from '@/lib/policyUtils';
 
 export async function getRoomBookings(req: NextRequest) {
@@ -180,14 +181,22 @@ export async function createRoomBooking(req: NextRequest) {
 
     const startHHMM = getManilaTimeHHMM(start);
     const endHHMM = getManilaTimeHHMM(end);
-    const hasHoursViolation = Boolean(
-      settings.operatingHoursStart &&
-        settings.operatingHoursEnd &&
-        settings.operatingHoursStart < settings.operatingHoursEnd &&
-        (startHHMM < settings.operatingHoursStart || endHHMM > settings.operatingHoursEnd)
-    );
+    const daySchedule = resolveServiceHoursForDate(start, settings);
+    const hasClosedDayViolation = !daySchedule.isOpen;
+    const hasHoursViolation =
+      daySchedule.isOpen &&
+      Boolean(
+        daySchedule.openTime &&
+          daySchedule.closeTime &&
+          daySchedule.openTime < daySchedule.closeTime &&
+          (startHHMM < daySchedule.openTime || endHHMM > daySchedule.closeTime)
+      );
 
-    const hasPolicyViolation = hasCapacityViolation || hasDurationViolation || hasHoursViolation;
+    const hasPolicyViolation =
+      hasCapacityViolation ||
+      hasDurationViolation ||
+      hasClosedDayViolation ||
+      hasHoursViolation;
     let isPolicyOverridden = false;
 
     if (hasPolicyViolation) {
@@ -210,9 +219,19 @@ export async function createRoomBooking(req: NextRequest) {
             { status: 400 }
           );
         }
+        if (hasClosedDayViolation) {
+          return NextResponse.json(
+            {
+              error: `Library service desk is closed on ${daySchedule.dayLabel}, ${daySchedule.dateStr}${
+                daySchedule.note ? ` (${daySchedule.note})` : ''
+              }. An Administrator can apply an administrative override if authorized.`,
+            },
+            { status: 400 }
+          );
+        }
         return NextResponse.json(
           {
-            error: `Booking time (${formatTime12h(startHHMM)} – ${formatTime12h(endHHMM)}) falls outside library operating hours (${formatTime12h(settings.operatingHoursStart)} – ${formatTime12h(settings.operatingHoursEnd)}). An Administrator can apply an administrative override if authorized.`,
+            error: `Booking time (${formatTime12h(startHHMM)} – ${formatTime12h(endHHMM)}) falls outside ${daySchedule.dayLabel} service hours (${formatTime12h(daySchedule.openTime)} – ${formatTime12h(daySchedule.closeTime)}). An Administrator can apply an administrative override if authorized.`,
           },
           { status: 400 }
         );
@@ -357,15 +376,17 @@ export async function updateRoomBooking(id: string, req: NextRequest) {
             { status: 400 }
           );
         }
+        const extendDaySchedule = resolveServiceHoursForDate(new Date(booking.startTime), settings);
         if (
-          settings.operatingHoursStart &&
-          settings.operatingHoursEnd &&
-          settings.operatingHoursStart < settings.operatingHoursEnd &&
-          newEndHHMM > settings.operatingHoursEnd
+          extendDaySchedule.isOpen &&
+          extendDaySchedule.openTime &&
+          extendDaySchedule.closeTime &&
+          extendDaySchedule.openTime < extendDaySchedule.closeTime &&
+          newEndHHMM > extendDaySchedule.closeTime
         ) {
           return NextResponse.json(
             {
-              error: `Cannot extend: Extended end time (${formatTime12h(newEndHHMM)}) goes past desk closing time (${formatTime12h(settings.operatingHoursEnd)}).`,
+              error: `Cannot extend: Extended end time (${formatTime12h(newEndHHMM)}) goes past ${extendDaySchedule.dayLabel} closing time (${formatTime12h(extendDaySchedule.closeTime)}).`,
             },
             { status: 400 }
           );

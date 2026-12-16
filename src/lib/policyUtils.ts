@@ -9,6 +9,31 @@ export interface CourseProgramItem {
   department: string;
 }
 
+export type WeekdayKey =
+  | 'monday'
+  | 'tuesday'
+  | 'wednesday'
+  | 'thursday'
+  | 'friday'
+  | 'saturday'
+  | 'sunday';
+
+export interface WeeklyServiceDay {
+  day: WeekdayKey;
+  label: string;
+  isOpen: boolean;
+  openTime: string;
+  closeTime: string;
+}
+
+export interface SpecialServiceDate {
+  date: string;
+  label: string;
+  isClosed: boolean;
+  openTime: string;
+  closeTime: string;
+}
+
 export interface SystemPolicyData {
   minRoomCapacity: number;
   maxRoomCapacity: number;
@@ -16,6 +41,8 @@ export interface SystemPolicyData {
   operatingHoursStart: string;
   operatingHoursEnd: string;
   overdueGraceMinutes: number;
+  weeklySchedule: WeeklyServiceDay[];
+  specialDates: SpecialServiceDate[];
   departments: AcademicDepartmentItem[];
   courses: CourseProgramItem[];
   yearLevels: string[];
@@ -49,6 +76,16 @@ export const DEFAULT_YEAR_LEVELS: string[] = [
   'Graduate',
 ];
 
+export const DEFAULT_WEEKLY_SCHEDULE: WeeklyServiceDay[] = [
+  { day: 'monday', label: 'Monday', isOpen: true, openTime: '08:00', closeTime: '17:00' },
+  { day: 'tuesday', label: 'Tuesday', isOpen: true, openTime: '08:00', closeTime: '17:00' },
+  { day: 'wednesday', label: 'Wednesday', isOpen: true, openTime: '08:00', closeTime: '17:00' },
+  { day: 'thursday', label: 'Thursday', isOpen: true, openTime: '08:00', closeTime: '17:00' },
+  { day: 'friday', label: 'Friday', isOpen: true, openTime: '08:00', closeTime: '17:00' },
+  { day: 'saturday', label: 'Saturday', isOpen: false, openTime: '08:00', closeTime: '12:00' },
+  { day: 'sunday', label: 'Sunday', isOpen: false, openTime: '08:00', closeTime: '17:00' },
+];
+
 export const DEFAULT_SYSTEM_POLICIES: SystemPolicyData = {
   minRoomCapacity: 3,
   maxRoomCapacity: 15,
@@ -56,6 +93,8 @@ export const DEFAULT_SYSTEM_POLICIES: SystemPolicyData = {
   operatingHoursStart: '08:00',
   operatingHoursEnd: '17:00',
   overdueGraceMinutes: 15,
+  weeklySchedule: DEFAULT_WEEKLY_SCHEDULE,
+  specialDates: [],
   departments: DEFAULT_ACADEMIC_DEPARTMENTS,
   courses: DEFAULT_ACADEMIC_COURSES,
   yearLevels: DEFAULT_YEAR_LEVELS,
@@ -252,4 +291,203 @@ export function getRoomBookingDisplayState(
     label: 'Cancelled',
     badgeClass: 'bg-slate-100 text-slate-500 border border-slate-200/80',
   };
+}
+
+export function normalizeWeeklySchedule(
+  raw: any,
+  fallbackOpen = '08:00',
+  fallbackClose = '17:00'
+): WeeklyServiceDay[] {
+  const inputMap = new Map<string, any>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (item && typeof item.day === 'string') {
+        inputMap.set(item.day.toLowerCase(), item);
+      }
+    }
+  }
+
+  return DEFAULT_WEEKLY_SCHEDULE.map((def) => {
+    const match = inputMap.get(def.day);
+    if (!match) {
+      const isWeekday = !['saturday', 'sunday'].includes(def.day);
+      return {
+        ...def,
+        openTime: isWeekday ? fallbackOpen : def.openTime,
+        closeTime: isWeekday ? fallbackClose : def.closeTime,
+      };
+    }
+    return {
+      day: def.day,
+      label: def.label,
+      isOpen: Boolean(match.isOpen),
+      openTime:
+        typeof match.openTime === 'string' && /^\d{2}:\d{2}$/.test(match.openTime)
+          ? match.openTime
+          : def.openTime,
+      closeTime:
+        typeof match.closeTime === 'string' && /^\d{2}:\d{2}$/.test(match.closeTime)
+          ? match.closeTime
+          : def.closeTime,
+    };
+  });
+}
+
+export function normalizeSpecialDates(raw: any): SpecialServiceDate[] {
+  if (!Array.isArray(raw)) return [];
+  const deduped = new Map<string, SpecialServiceDate>();
+  for (const item of raw) {
+    const date = String(item?.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const isClosed = Boolean(item?.isClosed);
+    const label = String(item?.label || '').trim() || (isClosed ? 'Library Closed' : 'Special Hours');
+    const openTime =
+      typeof item?.openTime === 'string' && /^\d{2}:\d{2}$/.test(item.openTime)
+        ? item.openTime
+        : '08:00';
+    const closeTime =
+      typeof item?.closeTime === 'string' && /^\d{2}:\d{2}$/.test(item.closeTime)
+        ? item.closeTime
+        : '17:00';
+    deduped.set(date, { date, label, isClosed, openTime, closeTime });
+  }
+  return Array.from(deduped.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export interface ResolvedServiceHours {
+  dateStr: string;
+  dayKey: WeekdayKey;
+  dayLabel: string;
+  isOpen: boolean;
+  openTime: string;
+  closeTime: string;
+  isSpecialDate: boolean;
+  note: string | null;
+}
+
+export function resolveServiceHoursForDate(
+  dateInput: Date | string,
+  policies: Pick<
+    SystemPolicyData,
+    'operatingHoursStart' | 'operatingHoursEnd' | 'weeklySchedule' | 'specialDates'
+  >
+): ResolvedServiceHours {
+  const dateObj =
+    typeof dateInput === 'string'
+      ? new Date(`${dateInput.slice(0, 10)}T12:00:00+08:00`)
+      : dateInput;
+  const safeDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
+  const dateStr =
+    typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
+      ? dateInput
+      : getManilaDateString(safeDate);
+
+  const dayNameRaw = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila',
+    weekday: 'long',
+  }).format(safeDate);
+  const dayKey = dayNameRaw.toLowerCase() as WeekdayKey;
+
+  const special = (policies.specialDates || []).find((d) => d.date === dateStr);
+  if (special) {
+    return {
+      dateStr,
+      dayKey,
+      dayLabel: dayNameRaw,
+      isOpen: !special.isClosed,
+      openTime: special.isClosed ? '' : special.openTime,
+      closeTime: special.isClosed ? '' : special.closeTime,
+      isSpecialDate: true,
+      note: special.label,
+    };
+  }
+
+  const weekly = normalizeWeeklySchedule(
+    policies.weeklySchedule,
+    policies.operatingHoursStart,
+    policies.operatingHoursEnd
+  );
+  const dayRule = weekly.find((w) => w.day === dayKey);
+  if (dayRule) {
+    return {
+      dateStr,
+      dayKey,
+      dayLabel: dayRule.label,
+      isOpen: dayRule.isOpen,
+      openTime: dayRule.isOpen ? dayRule.openTime : '',
+      closeTime: dayRule.isOpen ? dayRule.closeTime : '',
+      isSpecialDate: false,
+      note: dayRule.isOpen ? null : `Closed on ${dayRule.label}s`,
+    };
+  }
+
+  return {
+    dateStr,
+    dayKey,
+    dayLabel: dayNameRaw,
+    isOpen: true,
+    openTime: policies.operatingHoursStart || '08:00',
+    closeTime: policies.operatingHoursEnd || '17:00',
+    isSpecialDate: false,
+    note: null,
+  };
+}
+
+export function formatWeeklyHoursSummary(
+  policies: Pick<
+    SystemPolicyData,
+    'operatingHoursStart' | 'operatingHoursEnd' | 'weeklySchedule'
+  >
+): string {
+  const weekly = normalizeWeeklySchedule(
+    policies.weeklySchedule,
+    policies.operatingHoursStart,
+    policies.operatingHoursEnd
+  );
+  const openDays = weekly.filter((d) => d.isOpen);
+  if (openDays.length === 0) return 'Schedule unavailable';
+
+  const shortNames: Record<WeekdayKey, string> = {
+    monday: 'Mon',
+    tuesday: 'Tue',
+    wednesday: 'Wed',
+    thursday: 'Thu',
+    friday: 'Fri',
+    saturday: 'Sat',
+    sunday: 'Sun',
+  };
+
+  // Group consecutive open days sharing identical openTime & closeTime
+  const groups: { start: WeekdayKey; end: WeekdayKey; openTime: string; closeTime: string }[] = [];
+  for (const day of weekly) {
+    if (!day.isOpen) continue;
+    const last = groups[groups.length - 1];
+    const lastIdx = last ? weekly.findIndex((w) => w.day === last.end) : -1;
+    const curIdx = weekly.findIndex((w) => w.day === day.day);
+    if (
+      last &&
+      curIdx === lastIdx + 1 &&
+      last.openTime === day.openTime &&
+      last.closeTime === day.closeTime
+    ) {
+      last.end = day.day;
+    } else {
+      groups.push({
+        start: day.day,
+        end: day.day,
+        openTime: day.openTime,
+        closeTime: day.closeTime,
+      });
+    }
+  }
+
+  return groups
+    .map((g) => {
+      const dayRange =
+        g.start === g.end
+          ? shortNames[g.start]
+          : `${shortNames[g.start]}–${shortNames[g.end]}`;
+      return `${dayRange} ${formatTime12h(g.openTime)} – ${formatTime12h(g.closeTime)}`;
+    })
+    .join(' • ');
 }

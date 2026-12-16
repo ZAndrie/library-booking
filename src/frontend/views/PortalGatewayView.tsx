@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   DEFAULT_SYSTEM_POLICIES,
   SystemPolicyData,
-  formatTime12h,
+  formatWeeklyHoursSummary,
 } from '@/lib/policyUtils';
 import {
   DoorOpen,
@@ -91,6 +91,14 @@ export default function PortalGatewayView() {
               overdueGraceMinutes:
                 availData.data.settings.overdueGraceMinutes ??
                 DEFAULT_SYSTEM_POLICIES.overdueGraceMinutes,
+              weeklySchedule:
+                Array.isArray(availData.data.settings.weeklySchedule) &&
+                availData.data.settings.weeklySchedule.length > 0
+                  ? availData.data.settings.weeklySchedule
+                  : DEFAULT_SYSTEM_POLICIES.weeklySchedule,
+              specialDates: Array.isArray(availData.data.settings.specialDates)
+                ? availData.data.settings.specialDates
+                : DEFAULT_SYSTEM_POLICIES.specialDates,
             });
           }
         }
@@ -241,10 +249,7 @@ export default function PortalGatewayView() {
             </div>
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-full self-start sm:self-auto">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>
-                Mon–Fri {formatTime12h(policies.operatingHoursStart)} –{' '}
-                {formatTime12h(policies.operatingHoursEnd)}
-              </span>
+              <span>{formatWeeklyHoursSummary(policies)}</span>
             </div>
           </div>
 

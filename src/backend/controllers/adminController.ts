@@ -16,6 +16,8 @@ import {
   DEFAULT_YEAR_LEVELS,
   getManilaDayBounds,
   normalizeAcademicInfo,
+  normalizeSpecialDates,
+  normalizeWeeklySchedule,
 } from '@/lib/policyUtils';
 
 /**
@@ -356,7 +358,9 @@ export async function updateSystemSettings(req: NextRequest) {
       body.maxSlotDurationHours !== undefined ||
       body.operatingHoursStart !== undefined ||
       body.operatingHoursEnd !== undefined ||
-      body.overdueGraceMinutes !== undefined;
+      body.overdueGraceMinutes !== undefined ||
+      body.weeklySchedule !== undefined ||
+      body.specialDates !== undefined;
 
     if (isPolicyChangeRequested && currentUser.role !== 'super_admin') {
       return NextResponse.json(
@@ -378,6 +382,47 @@ export async function updateSystemSettings(req: NextRequest) {
     if (body.operatingHoursStart) setting.operatingHoursStart = String(body.operatingHoursStart).trim();
     if (body.operatingHoursEnd) setting.operatingHoursEnd = String(body.operatingHoursEnd).trim();
     if (body.overdueGraceMinutes !== undefined) setting.overdueGraceMinutes = Number(body.overdueGraceMinutes);
+
+    if (Array.isArray(body.weeklySchedule)) {
+      const cleanedSchedule = normalizeWeeklySchedule(
+        body.weeklySchedule,
+        setting.operatingHoursStart,
+        setting.operatingHoursEnd
+      );
+      const invalidOpenDay = cleanedSchedule.find(
+        (d) => d.isOpen && d.openTime >= d.closeTime
+      );
+      if (invalidOpenDay) {
+        return NextResponse.json(
+          {
+            error: `Closing time must be after opening time for ${invalidOpenDay.label}.`,
+          },
+          { status: 400 }
+        );
+      }
+      setting.weeklySchedule = cleanedSchedule;
+      const firstOpenDay = cleanedSchedule.find((d) => d.isOpen);
+      if (firstOpenDay) {
+        setting.operatingHoursStart = firstOpenDay.openTime;
+        setting.operatingHoursEnd = firstOpenDay.closeTime;
+      }
+    }
+
+    if (Array.isArray(body.specialDates)) {
+      const cleanedSpecialDates = normalizeSpecialDates(body.specialDates);
+      const invalidSpecialDate = cleanedSpecialDates.find(
+        (d) => !d.isClosed && d.openTime >= d.closeTime
+      );
+      if (invalidSpecialDate) {
+        return NextResponse.json(
+          {
+            error: `Closing time must be after opening time for special date ${invalidSpecialDate.date}.`,
+          },
+          { status: 400 }
+        );
+      }
+      setting.specialDates = cleanedSpecialDates;
+    }
 
     if (Array.isArray(body.departments)) {
       const cleanedDepartments = body.departments

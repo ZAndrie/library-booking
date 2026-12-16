@@ -5,8 +5,13 @@ import {
   DEFAULT_ACADEMIC_COURSES,
   DEFAULT_ACADEMIC_DEPARTMENTS,
   DEFAULT_SYSTEM_POLICIES,
+  DEFAULT_WEEKLY_SCHEDULE,
   DEFAULT_YEAR_LEVELS,
+  normalizeSpecialDates,
+  normalizeWeeklySchedule,
+  SpecialServiceDate,
   SystemPolicyData,
+  WeeklyServiceDay,
 } from '@/lib/policyUtils';
 
 export interface ISetting {
@@ -16,12 +21,40 @@ export interface ISetting {
   operatingHoursStart: string;
   operatingHoursEnd: string;
   overdueGraceMinutes: number;
+  weeklySchedule: WeeklyServiceDay[];
+  specialDates: SpecialServiceDate[];
   departments: AcademicDepartmentItem[];
   courses: CourseProgramItem[];
   yearLevels: string[];
   updatedByStaffId?: mongoose.Types.ObjectId;
   updatedAt?: Date;
 }
+
+const WeeklyServiceDaySubSchema = new Schema<WeeklyServiceDay>(
+  {
+    day: {
+      type: String,
+      enum: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+      required: true,
+    },
+    label: { type: String, required: true, trim: true },
+    isOpen: { type: Boolean, required: true, default: true },
+    openTime: { type: String, required: true, trim: true, default: '08:00' },
+    closeTime: { type: String, required: true, trim: true, default: '17:00' },
+  },
+  { _id: false }
+);
+
+const SpecialServiceDateSubSchema = new Schema<SpecialServiceDate>(
+  {
+    date: { type: String, required: true, trim: true },
+    label: { type: String, required: true, trim: true },
+    isClosed: { type: Boolean, required: true, default: true },
+    openTime: { type: String, trim: true, default: '08:00' },
+    closeTime: { type: String, trim: true, default: '17:00' },
+  },
+  { _id: false }
+);
 
 const DepartmentSubSchema = new Schema<AcademicDepartmentItem>(
   {
@@ -48,6 +81,14 @@ const SettingSchema = new Schema<ISetting>(
     operatingHoursStart: { type: String, default: '08:00', required: true },
     operatingHoursEnd: { type: String, default: '17:00', required: true },
     overdueGraceMinutes: { type: Number, default: 15, required: true },
+    weeklySchedule: {
+      type: [WeeklyServiceDaySubSchema],
+      default: DEFAULT_WEEKLY_SCHEDULE,
+    },
+    specialDates: {
+      type: [SpecialServiceDateSubSchema],
+      default: [],
+    },
     departments: { type: [DepartmentSubSchema], default: DEFAULT_ACADEMIC_DEPARTMENTS },
     courses: { type: [CourseSubSchema], default: DEFAULT_ACADEMIC_COURSES },
     yearLevels: { type: [String], default: DEFAULT_YEAR_LEVELS },
@@ -77,13 +118,28 @@ export async function getEffectiveSystemSettings(): Promise<SystemPolicyData> {
   try {
     const doc = await Setting.findOne().lean();
     if (!doc) return { ...DEFAULT_SYSTEM_POLICIES };
+    const fallbackStart =
+      doc.operatingHoursStart || DEFAULT_SYSTEM_POLICIES.operatingHoursStart;
+    const fallbackEnd =
+      doc.operatingHoursEnd || DEFAULT_SYSTEM_POLICIES.operatingHoursEnd;
+
     const resolved: SystemPolicyData = {
       minRoomCapacity: Number(doc.minRoomCapacity ?? DEFAULT_SYSTEM_POLICIES.minRoomCapacity),
       maxRoomCapacity: Number(doc.maxRoomCapacity ?? DEFAULT_SYSTEM_POLICIES.maxRoomCapacity),
-      maxSlotDurationHours: Number(doc.maxSlotDurationHours ?? DEFAULT_SYSTEM_POLICIES.maxSlotDurationHours),
-      operatingHoursStart: doc.operatingHoursStart || DEFAULT_SYSTEM_POLICIES.operatingHoursStart,
-      operatingHoursEnd: doc.operatingHoursEnd || DEFAULT_SYSTEM_POLICIES.operatingHoursEnd,
-      overdueGraceMinutes: Number(doc.overdueGraceMinutes ?? DEFAULT_SYSTEM_POLICIES.overdueGraceMinutes),
+      maxSlotDurationHours: Number(
+        doc.maxSlotDurationHours ?? DEFAULT_SYSTEM_POLICIES.maxSlotDurationHours
+      ),
+      operatingHoursStart: fallbackStart,
+      operatingHoursEnd: fallbackEnd,
+      overdueGraceMinutes: Number(
+        doc.overdueGraceMinutes ?? DEFAULT_SYSTEM_POLICIES.overdueGraceMinutes
+      ),
+      weeklySchedule: normalizeWeeklySchedule(
+        doc.weeklySchedule,
+        fallbackStart,
+        fallbackEnd
+      ),
+      specialDates: normalizeSpecialDates(doc.specialDates),
       departments:
         Array.isArray(doc.departments) && doc.departments.length > 0
           ? doc.departments.map((d) => ({ code: d.code, name: d.name }))

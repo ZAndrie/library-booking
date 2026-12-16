@@ -11,7 +11,13 @@ import {
   CourseProgramItem,
   DEFAULT_ACADEMIC_COURSES,
   DEFAULT_ACADEMIC_DEPARTMENTS,
+  DEFAULT_WEEKLY_SCHEDULE,
   DEFAULT_YEAR_LEVELS,
+  SpecialServiceDate,
+  WeeklyServiceDay,
+  formatTime12h,
+  normalizeSpecialDates,
+  normalizeWeeklySchedule,
 } from '@/lib/policyUtils';
 import { useToast } from '@/frontend/components/ToastProvider';
 import { SettingsSkeleton } from '@/frontend/components/Skeletons';
@@ -20,6 +26,7 @@ import {
   AlertCircle,
   Loader2,
   Clock,
+  Calendar,
   Users,
   GraduationCap,
   Building2,
@@ -47,6 +54,15 @@ export default function AdminSettingsView() {
     operatingHoursEnd: '17:00',
     overdueGraceMinutes: '15',
   });
+  const [weeklySchedule, setWeeklySchedule] = useState<WeeklyServiceDay[]>(
+    DEFAULT_WEEKLY_SCHEDULE
+  );
+  const [specialDates, setSpecialDates] = useState<SpecialServiceDate[]>([]);
+  const [newSpecialDate, setNewSpecialDate] = useState('');
+  const [newSpecialLabel, setNewSpecialLabel] = useState('');
+  const [newSpecialClosed, setNewSpecialClosed] = useState(true);
+  const [newSpecialOpen, setNewSpecialOpen] = useState('08:00');
+  const [newSpecialClose, setNewSpecialClose] = useState('12:00');
 
   const [departments, setDepartments] = useState<AcademicDepartmentItem[]>(
     DEFAULT_ACADEMIC_DEPARTMENTS
@@ -87,14 +103,24 @@ export default function AdminSettingsView() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not load library rules');
       if (data.setting) {
+        const openFallback = data.setting.operatingHoursStart || '08:00';
+        const closeFallback = data.setting.operatingHoursEnd || '17:00';
         setFormData({
           minRoomCapacity: String(data.setting.minRoomCapacity ?? 3),
           maxRoomCapacity: String(data.setting.maxRoomCapacity ?? 15),
           maxSlotDurationHours: String(data.setting.maxSlotDurationHours ?? 2),
-          operatingHoursStart: data.setting.operatingHoursStart || '08:00',
-          operatingHoursEnd: data.setting.operatingHoursEnd || '17:00',
+          operatingHoursStart: openFallback,
+          operatingHoursEnd: closeFallback,
           overdueGraceMinutes: String(data.setting.overdueGraceMinutes ?? 15),
         });
+        setWeeklySchedule(
+          normalizeWeeklySchedule(
+            data.setting.weeklySchedule,
+            openFallback,
+            closeFallback
+          )
+        );
+        setSpecialDates(normalizeSpecialDates(data.setting.specialDates));
         if (Array.isArray(data.setting.departments) && data.setting.departments.length > 0) {
           setDepartments(data.setting.departments);
           setNewCourseDept(data.setting.departments[0].code);
@@ -113,6 +139,53 @@ export default function AdminSettingsView() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleToggleDayOpen = (dayKey: string) => {
+    setWeeklySchedule((prev) =>
+      prev.map((d) => (d.day === dayKey ? { ...d, isOpen: !d.isOpen } : d))
+    );
+  };
+
+  const handleUpdateDayTime = (
+    dayKey: string,
+    field: 'openTime' | 'closeTime',
+    value: string
+  ) => {
+    setWeeklySchedule((prev) =>
+      prev.map((d) => (d.day === dayKey ? { ...d, [field]: value } : d))
+    );
+  };
+
+  const handleAddSpecialDate = () => {
+    if (!newSpecialDate) {
+      toast.error('Please pick a date first.');
+      return;
+    }
+    if (!newSpecialClosed && newSpecialOpen >= newSpecialClose) {
+      toast.error('Closing time must be later than opening time.');
+      return;
+    }
+    const label =
+      newSpecialLabel.trim() || (newSpecialClosed ? 'Library Closed' : 'Special Service Hours');
+    setSpecialDates((prev) =>
+      normalizeSpecialDates([
+        ...prev.filter((d) => d.date !== newSpecialDate),
+        {
+          date: newSpecialDate,
+          label,
+          isClosed: newSpecialClosed,
+          openTime: newSpecialOpen,
+          closeTime: newSpecialClose,
+        },
+      ])
+    );
+    setNewSpecialDate('');
+    setNewSpecialLabel('');
+  };
+
+  const handleRemoveSpecialDate = (dateStr: string) => {
+    setSpecialDates((prev) => prev.filter((d) => d.date !== dateStr));
   };
 
   const handleSubmitRules = async (e: React.FormEvent) => {
@@ -137,21 +210,39 @@ export default function AdminSettingsView() {
       ) {
         throw new Error('Please enter valid group sizes, hours, and grace time.');
       }
+
+      const invalidDay = weeklySchedule.find(
+        (d) => d.isOpen && d.openTime >= d.closeTime
+      );
+      if (invalidDay) {
+        throw new Error(
+          `Closing time must be after opening time for ${invalidDay.label}.`
+        );
+      }
+
+      const firstOpenDay = weeklySchedule.find((d) => d.isOpen);
+      const fallbackStart = firstOpenDay ? firstOpenDay.openTime : formData.operatingHoursStart;
+      const fallbackEnd = firstOpenDay ? firstOpenDay.closeTime : formData.operatingHoursEnd;
+
       const res = await fetch('/api/admin/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
+          operatingHoursStart: fallbackStart,
+          operatingHoursEnd: fallbackEnd,
           minRoomCapacity: minCap,
           maxRoomCapacity: maxCap,
           maxSlotDurationHours: maxHours,
           overdueGraceMinutes: graceMinutes,
+          weeklySchedule,
+          specialDates,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save rules');
       invalidateClientPolicies();
-      toast.success('Library rules saved and updated everywhere.', 'Rules Saved');
+      toast.success('Library rules and service dates saved everywhere.', 'Rules Saved');
     } catch (err: any) {
       setError(err.message);
       toast.error(err.message || 'Could not save rules');
@@ -322,7 +413,7 @@ export default function AdminSettingsView() {
         <form onSubmit={handleSubmitRules} className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Discussion Room Group Size */}
-            <div className="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+            <div className="lg:col-span-6 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
               <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
                 <Users className="w-4 h-4 text-[#8B1515]" />
                 <div>
@@ -378,16 +469,16 @@ export default function AdminSettingsView() {
               </div>
             </div>
 
-            {/* Hours & Time Limits */}
-            <div className="lg:col-span-7 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+            {/* Booking & Grace Limits */}
+            <div className="lg:col-span-6 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
               <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
                 <Clock className="w-4 h-4 text-[#8B1515]" />
                 <div>
                   <h3 className="font-semibold text-sm text-slate-950">
-                    Hours &amp; Time Limits
+                    Booking &amp; Grace Limits
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Booking length, library open/close times, and late laptop grace period.
+                    Session duration cap and late laptop return grace period.
                   </p>
                 </div>
               </div>
@@ -432,39 +523,219 @@ export default function AdminSettingsView() {
                   />
                   <span className="text-[11px] text-slate-400 mt-1 block">Default: 15 minutes</span>
                 </div>
+              </div>
+            </div>
+          </div>
 
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Weekly Service Schedule */}
+            <div className="lg:col-span-7 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                <Calendar className="w-4 h-4 text-[#8B1515]" />
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Opening Time (Mon–Fri)
-                  </label>
-                  <input
-                    type="time"
-                    required
-                    value={formData.operatingHoursStart}
-                    onChange={(e) =>
-                      setFormData({ ...formData, operatingHoursStart: e.target.value })
-                    }
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                  />
-                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 8:00 AM</span>
-                </div>
-
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Closing Time (Mon–Fri)
-                  </label>
-                  <input
-                    type="time"
-                    required
-                    value={formData.operatingHoursEnd}
-                    onChange={(e) =>
-                      setFormData({ ...formData, operatingHoursEnd: e.target.value })
-                    }
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
-                  />
-                  <span className="text-[11px] text-slate-400 mt-1 block">Default: 5:00 PM</span>
+                  <h3 className="font-semibold text-sm text-slate-950">
+                    Weekly Service Days &amp; Hours
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Set which days the library desk is open and each day&apos;s service hours.
+                  </p>
                 </div>
               </div>
+
+              <div className="divide-y divide-slate-100 text-xs">
+                {weeklySchedule.map((day) => (
+                  <div
+                    key={day.day}
+                    className="py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-[140px]">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleDayOpen(day.day)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          day.isOpen
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-slate-100 text-slate-500 border border-slate-200'
+                        }`}
+                      >
+                        {day.isOpen ? 'Open' : 'Closed'}
+                      </button>
+                      <span className="font-medium text-slate-900">{day.label}</span>
+                    </div>
+
+                    {day.isOpen ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="time"
+                          aria-label={`${day.label} opening time`}
+                          value={day.openTime}
+                          onChange={(e) =>
+                            handleUpdateDayTime(day.day, 'openTime', e.target.value)
+                          }
+                          className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                        />
+                        <span className="text-slate-400">to</span>
+                        <input
+                          type="time"
+                          aria-label={`${day.label} closing time`}
+                          value={day.closeTime}
+                          onChange={(e) =>
+                            handleUpdateDayTime(day.day, 'closeTime', e.target.value)
+                          }
+                          className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 italic">
+                        No desk bookings or check-ins
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Special Dates & Holidays */}
+            <div className="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                <Calendar className="w-4 h-4 text-amber-600" />
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-950">
+                    Special Dates &amp; Holidays
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Override hours or mark specific dates as closed.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3 bg-slate-50/80 border border-slate-200/80 rounded-lg p-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Date
+                    </label>
+                    <input
+                      type="date"
+                      value={newSpecialDate}
+                      onChange={(e) => setNewSpecialDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Label / Reason
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Holiday or Half Day"
+                      value={newSpecialLabel}
+                      onChange={(e) => setNewSpecialLabel(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewSpecialClosed(true)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                        newSpecialClosed
+                          ? 'bg-[#8B1515] text-white'
+                          : 'bg-white border border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      Closed All Day
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewSpecialClosed(false)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                        !newSpecialClosed
+                          ? 'bg-[#8B1515] text-white'
+                          : 'bg-white border border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      Custom Hours
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleAddSpecialDate}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Date</span>
+                  </button>
+                </div>
+
+                {!newSpecialClosed && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="time"
+                      value={newSpecialOpen}
+                      onChange={(e) => setNewSpecialOpen(e.target.value)}
+                      className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-900"
+                    />
+                    <span className="text-slate-400">to</span>
+                    <input
+                      type="time"
+                      value={newSpecialClose}
+                      onChange={(e) => setNewSpecialClose(e.target.value)}
+                      className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-900"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {specialDates.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-4">
+                  No special dates or holidays added yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs">
+                  {specialDates.map((sd) => (
+                    <div
+                      key={sd.date}
+                      className="py-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-semibold text-slate-900">
+                            {sd.date}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
+                              sd.isClosed
+                                ? 'bg-rose-50 text-[#8B1515]'
+                                : 'bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            {sd.isClosed
+                              ? 'Closed'
+                              : `${formatTime12h(sd.openTime)} – ${formatTime12h(sd.closeTime)}`}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {sd.label}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSpecialDate(sd.date)}
+                        aria-label={`Remove ${sd.date}`}
+                        className="p-1.5 text-slate-400 hover:text-[#8B1515] hover:bg-rose-50 rounded-md cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
