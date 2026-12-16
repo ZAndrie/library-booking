@@ -8,8 +8,8 @@ import {
   DoorOpen,
   Laptop,
   AlertCircle,
-  Loader2,
 } from 'lucide-react';
+import { TableSkeleton } from '@/frontend/components/Skeletons';
 
 interface AuditLogItem {
   id: string;
@@ -174,10 +174,7 @@ export default function AdminAuditView() {
       {/* Activity Table */}
       <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
         {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center text-xs text-slate-500">
-            <Loader2 className="w-5 h-5 animate-spin text-[#8B1515] mb-2" />
-            <span>Loading activity history...</span>
-          </div>
+          <TableSkeleton rows={6} columns={7} embedded />
         ) : filteredLogs.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-500">
             <FileText className="w-7 h-7 text-slate-300 mx-auto mb-2" />

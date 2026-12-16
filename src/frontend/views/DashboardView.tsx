@@ -36,6 +36,13 @@ import {
   getRoomBookingDisplayState,
 } from '@/lib/policyUtils';
 import {
+  KpiRowSkeleton,
+  ChartBarsSkeleton,
+  BarBreakdownSkeleton,
+  CardGridSkeleton,
+  ListRowsSkeleton,
+} from '@/frontend/components/Skeletons';
+import {
   fetchClientPolicies,
   fetchClientUser,
   getStoredClientPolicies,
@@ -424,6 +431,9 @@ export default function DashboardView() {
         </div>
 
         {/* Summary KPI Cards */}
+        {loading ? (
+          <KpiRowSkeleton count={4} />
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-slate-200/90 border-t-2 border-t-[#8B1515] rounded-xl p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between">
             <div className="flex items-start justify-between gap-3">
@@ -551,6 +561,7 @@ export default function DashboardView() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Admin Analytics Section */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -579,7 +590,9 @@ export default function DashboardView() {
               </div>
             </div>
 
-            {dailyTrend.length === 0 ? (
+            {loading ? (
+              <ChartBarsSkeleton />
+            ) : dailyTrend.length === 0 ? (
               <div className="h-44 flex items-center justify-center text-xs text-slate-400">
                 No activity recorded in the last 7 days.
               </div>
@@ -663,7 +676,9 @@ export default function DashboardView() {
               </Link>
             </div>
 
-            {topCourses.length === 0 ? (
+            {loading ? (
+              <BarBreakdownSkeleton rows={4} />
+            ) : topCourses.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-400">
                 No course usage recorded yet.
               </div>
@@ -721,7 +736,9 @@ export default function DashboardView() {
               <span className="text-[11px] text-slate-500">All recorded sessions</span>
             </div>
 
-            {roomUsage.length === 0 ? (
+            {loading ? (
+              <BarBreakdownSkeleton rows={3} />
+            ) : roomUsage.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
                 No room usage recorded yet.
               </div>
@@ -776,7 +793,9 @@ export default function DashboardView() {
               <span className="text-[11px] text-slate-500">Top room booking reasons</span>
             </div>
 
-            {topPurposes.length === 0 ? (
+            {loading ? (
+              <BarBreakdownSkeleton rows={3} />
+            ) : topPurposes.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
                 No study purposes recorded yet.
               </div>
@@ -818,7 +837,9 @@ export default function DashboardView() {
             </Link>
           </div>
 
-          {rooms.length === 0 ? (
+          {loading && rooms.length === 0 ? (
+            <CardGridSkeleton count={3} columns={3} compact />
+          ) : rooms.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
               <DoorOpen className="w-7 h-7 text-slate-300 mx-auto mb-2" />
               <p className="font-medium text-slate-800 text-sm">No discussion rooms added yet</p>
@@ -948,7 +969,9 @@ export default function DashboardView() {
             </Link>
           </div>
 
-          {laptops.length === 0 ? (
+          {loading && laptops.length === 0 ? (
+            <CardGridSkeleton count={3} columns={3} compact />
+          ) : laptops.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
               <Laptop className="w-7 h-7 text-slate-300 mx-auto mb-2" />
               <p className="font-medium text-slate-800 text-sm">No laptops added yet</p>
@@ -1039,7 +1062,9 @@ export default function DashboardView() {
               </Link>
             </div>
 
-            {recentRooms.length === 0 ? (
+            {loading ? (
+              <ListRowsSkeleton rows={3} compact />
+            ) : recentRooms.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
                 No room bookings recorded yet.
               </div>
@@ -1081,7 +1106,9 @@ export default function DashboardView() {
               </Link>
             </div>
 
-            {recentLaptops.length === 0 ? (
+            {loading ? (
+              <ListRowsSkeleton rows={3} compact />
+            ) : recentLaptops.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
                 No laptop loans recorded yet.
               </div>

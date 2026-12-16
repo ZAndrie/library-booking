@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@/frontend/components/ToastProvider';
 import { fetchClientUser, getStoredClientUser } from '@/lib/clientDataCache';
+import { KpiRowSkeleton, TableSkeleton } from '@/frontend/components/Skeletons';
 import {
   Users,
   Search,
@@ -256,30 +257,34 @@ export default function AdminUsersView() {
         )}
 
         {/* Summary Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Total Accounts</div>
-            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{users.length}</div>
-            <div className="text-[11px] text-emerald-700 mt-0.5 tabular-nums">{activeCount} active</div>
-          </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Super Admins</div>
-            <div className="text-2xl font-bold text-[#8B1515] mt-1 tabular-nums">
-              {totalSuperAdmins}
+        {loading ? (
+          <KpiRowSkeleton count={4} />
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="text-xs font-medium text-slate-500">Total Accounts</div>
+              <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{users.length}</div>
+              <div className="text-[11px] text-emerald-700 mt-0.5 tabular-nums">{activeCount} active</div>
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Rules &amp; accounts</div>
+            <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="text-xs font-medium text-slate-500">Super Admins</div>
+              <div className="text-2xl font-bold text-[#8B1515] mt-1 tabular-nums">
+                {totalSuperAdmins}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Rules &amp; accounts</div>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="text-xs font-medium text-slate-500">Admins</div>
+              <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{totalAdmins}</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Both desks &amp; reports</div>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <div className="text-xs font-medium text-slate-500">Staff</div>
+              <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{totalStaff}</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Counter shifts</div>
+            </div>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Admins</div>
-            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{totalAdmins}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Both desks &amp; reports</div>
-          </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="text-xs font-medium text-slate-500">Staff</div>
-            <div className="text-2xl font-bold text-slate-950 mt-1 tabular-nums">{totalStaff}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Counter shifts</div>
-          </div>
-        </div>
+        )}
 
         {/* Search & Filter */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -312,10 +317,7 @@ export default function AdminUsersView() {
         {/* Accounts Table */}
         <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
           {loading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-xs text-slate-500">
-              <Loader2 className="w-5 h-5 animate-spin text-[#8B1515] mb-2" />
-              <span>Loading accounts...</span>
-            </div>
+            <TableSkeleton rows={5} columns={5} embedded />
           ) : filteredUsers.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-500">
               <Users className="w-7 h-7 text-slate-300 mx-auto mb-2" />

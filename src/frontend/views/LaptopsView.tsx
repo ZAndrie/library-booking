@@ -9,6 +9,10 @@ import {
   getStoredClientUser,
 } from '@/lib/clientDataCache';
 import { useToast } from '@/frontend/components/ToastProvider';
+import {
+  CardGridSkeleton,
+  TableSkeleton,
+} from '@/frontend/components/Skeletons';
 import LaptopLendingFormFields, {
   LaptopLendingFormState,
   createInitialLaptopLendingState,
@@ -585,7 +589,9 @@ export default function LaptopsView() {
               </button>
             </div>
 
-            {activeLoans.length === 0 ? (
+            {loading ? (
+              <CardGridSkeleton count={2} columns={2} compact />
+            ) : activeLoans.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
                 <Laptop className="w-7 h-7 text-slate-300 mx-auto mb-2" />
                 <p>No laptops are currently borrowed.</p>
@@ -764,7 +770,9 @@ export default function LaptopsView() {
               </div>
             </div>
 
-            {overdueLoans.length === 0 ? (
+            {loading ? (
+              <TableSkeleton rows={4} columns={5} />
+            ) : overdueLoans.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
                 <CheckCircle2 className="w-7 h-7 text-emerald-600" />
                 <span>No overdue laptops right now.</span>
@@ -855,7 +863,9 @@ export default function LaptopsView() {
               </div>
             </div>
 
-            {filteredPastLoans.length === 0 ? (
+            {loading ? (
+              <TableSkeleton rows={5} columns={6} />
+            ) : filteredPastLoans.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
                 <History className="w-7 h-7 text-slate-300 mx-auto mb-2" />
                 <p>No returned or previous laptop loans found.</p>
@@ -1007,7 +1017,11 @@ export default function LaptopsView() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredInventory.length === 0 ? (
+              {loading && filteredInventory.length === 0 ? (
+                <div className="col-span-full">
+                  <CardGridSkeleton count={3} columns={3} />
+                </div>
+              ) : filteredInventory.length === 0 ? (
                 <div className="col-span-full bg-white border border-slate-200 rounded-xl py-12 px-4 text-center text-xs text-slate-500">
                   <Laptop className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   <p className="font-medium text-slate-800 text-sm">No laptops added yet</p>

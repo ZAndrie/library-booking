@@ -14,6 +14,7 @@ import {
   DEFAULT_YEAR_LEVELS,
 } from '@/lib/policyUtils';
 import { useToast } from '@/frontend/components/ToastProvider';
+import { SettingsSkeleton } from '@/frontend/components/Skeletons';
 import {
   Save,
   AlertCircle,
@@ -316,10 +317,7 @@ export default function AdminSettingsView() {
       )}
 
       {loading ? (
-        <div className="py-12 flex flex-col items-center justify-center text-xs text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-[#8B1515] mb-2" />
-          <span>Loading library settings...</span>
-        </div>
+        <SettingsSkeleton />
       ) : activeTab === 'rules' && isSuperAdmin ? (
         <form onSubmit={handleSubmitRules} className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

@@ -12,8 +12,8 @@ import {
   GraduationCap,
   Search,
   AlertCircle,
-  Loader2,
 } from 'lucide-react';
+import { ReportsSkeleton } from '@/frontend/components/Skeletons';
 
 interface ReportCourseRow {
   course: string;
@@ -337,10 +337,7 @@ export default function AdminReportsView() {
       )}
 
       {loading && !report ? (
-        <div className="py-16 flex flex-col items-center justify-center text-xs text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-[#8B1515] mb-2" />
-          <span>Generating usage report...</span>
-        </div>
+        <ReportsSkeleton />
       ) : report ? (
         <>
           {/* Summary KPIs */}

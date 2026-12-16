@@ -18,6 +18,7 @@ import {
   SystemPolicyData,
   formatTime12h,
 } from '@/lib/policyUtils';
+import { CardGridSkeleton } from '@/frontend/components/Skeletons';
 
 interface AvailabilityRoom {
   _id: string;
@@ -312,7 +313,11 @@ export default function LandingView() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {rooms.length === 0 ? (
+              {loading && rooms.length === 0 ? (
+                <div className="col-span-full">
+                  <CardGridSkeleton count={3} columns={3} showActions={false} />
+                </div>
+              ) : rooms.length === 0 ? (
                 <div className="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
                   <DoorOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   <p className="font-medium text-slate-800">No discussion rooms listed yet</p>
@@ -436,7 +441,11 @@ export default function LandingView() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {laptops.length === 0 ? (
+              {loading && laptops.length === 0 ? (
+                <div className="col-span-full">
+                  <CardGridSkeleton count={3} columns={3} showActions={false} />
+                </div>
+              ) : laptops.length === 0 ? (
                 <div className="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
                   <Laptop className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   <p className="font-medium text-slate-800">No laptops listed yet</p>

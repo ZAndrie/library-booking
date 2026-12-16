@@ -20,6 +20,10 @@ import {
 } from '@/lib/clientDataCache';
 import { useToast } from '@/frontend/components/ToastProvider';
 import {
+  ListRowsSkeleton,
+  CardGridSkeleton,
+} from '@/frontend/components/Skeletons';
+import {
   DoorOpen,
   Calendar,
   Clock,
@@ -853,7 +857,9 @@ export default function RoomsView() {
               </div>
             </div>
 
-            {filteredCurrentBookings.length === 0 ? (
+            {loading ? (
+              <ListRowsSkeleton rows={4} />
+            ) : filteredCurrentBookings.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
                 <DoorOpen className="w-7 h-7 text-slate-300 mx-auto mb-2" />
                 {statusFilter === 'ended' ? (
@@ -977,7 +983,9 @@ export default function RoomsView() {
               </div>
             </div>
 
-            {filteredArchiveBookings.length === 0 ? (
+            {loading ? (
+              <ListRowsSkeleton rows={4} />
+            ) : filteredArchiveBookings.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl py-12 text-center text-xs text-slate-500">
                 <History className="w-7 h-7 text-slate-300 mx-auto mb-2" />
                 <p>No checked-out or previous room records found.</p>
@@ -993,7 +1001,11 @@ export default function RoomsView() {
         {/* Tab 3: Rooms List */}
         {activeTab === 'rooms' && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {rooms.length === 0 ? (
+            {loading && rooms.length === 0 ? (
+              <div className="col-span-full">
+                <CardGridSkeleton count={3} columns={3} />
+              </div>
+            ) : rooms.length === 0 ? (
               <div className="col-span-full bg-white border border-slate-200 rounded-xl py-12 px-4 text-center text-xs text-slate-500">
                 <DoorOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                 <p className="font-medium text-slate-800 text-sm">No discussion rooms yet</p>
