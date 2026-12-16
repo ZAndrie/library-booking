@@ -1,11 +1,20 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, Trash2, X, ArrowUpRight } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  Trash2,
+  X,
+  ArrowUpRight,
+  Clock,
+} from 'lucide-react';
 import {
   getNotificationVisual,
   NotificationItem,
+  ToastType,
   useToast,
 } from '@/frontend/components/ToastProvider';
 
@@ -41,6 +50,59 @@ function formatNotificationTime(iso: string): string {
   return `${dateStr}, ${timeStr}`;
 }
 
+function formatFullTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function getHumanCategoryLabel(type: ToastType): {
+  label: string;
+  badgeClass: string;
+} {
+  switch (type) {
+    case 'error':
+      return {
+        label: 'Action Required',
+        badgeClass: 'bg-rose-50 text-[#8B1515] border-rose-200',
+      };
+    case 'warning':
+      return {
+        label: 'Time Alert',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+      };
+    case 'info':
+      return {
+        label: 'System Notice',
+        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+      };
+    default:
+      return {
+        label: 'Completed Update',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      };
+  }
+}
+
+function getDestinationLabel(href?: string): string {
+  if (!href) return '';
+  if (href.startsWith('/rooms')) return 'Go to Discussion Rooms';
+  if (href.startsWith('/laptops')) return 'Go to Laptop Borrowing';
+  if (href.startsWith('/admin/reports')) return 'Go to Usage Reports';
+  if (href.startsWith('/admin/analytics')) return 'Go to Analytics';
+  if (href.startsWith('/admin/users')) return 'Go to Staff & Admins';
+  if (href.startsWith('/admin/settings')) return 'Go to Library Settings';
+  if (href.startsWith('/dashboard')) return 'Go to Overview';
+  return 'Open Page';
+}
+
 export default function NotificationBell({ variant = 'light' }: NotificationBellProps) {
   const router = useRouter();
   const {
@@ -54,6 +116,9 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
 
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(
+    null
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -78,6 +143,20 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!selectedNotification) return;
+
+    const handleModalKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedNotification(null);
+      }
+    };
+    document.addEventListener('keydown', handleModalKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleModalKeyDown);
+    };
+  }, [selectedNotification]);
+
   const visibleNotifications = useMemo(
     () => (filter === 'unread' ? notifications.filter((n) => !n.read) : notifications),
     [filter, notifications]
@@ -87,15 +166,18 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
     if (!item.read) {
       markAsRead(item.id);
     }
-    if (item.href) {
-      setOpen(false);
-      if (item.href === '/rooms?filter=ended' && typeof window !== 'undefined') {
-        window.dispatchEvent(
-          new CustomEvent('lirc-rooms-filter', { detail: { filter: 'ended' } })
-        );
-      }
-      router.push(item.href);
+    setOpen(false);
+    setSelectedNotification({ ...item, read: true });
+  };
+
+  const handleNavigateFromModal = (href: string) => {
+    setSelectedNotification(null);
+    if (href === '/rooms?filter=ended' && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('lirc-rooms-filter', { detail: { filter: 'ended' } })
+      );
     }
+    router.push(href);
   };
 
   const buttonClasses =
@@ -111,6 +193,13 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
     variant === 'dark'
       ? 'absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[#7A1212] text-[10px] font-bold flex items-center justify-center shadow-sm'
       : 'absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#8B1515] text-white text-[10px] font-semibold flex items-center justify-center ring-2 ring-white';
+
+  const modalVisual = selectedNotification
+    ? getNotificationVisual(selectedNotification.type)
+    : null;
+  const modalCategory = selectedNotification
+    ? getHumanCategoryLabel(selectedNotification.type)
+    : null;
 
   return (
     <div ref={containerRef} className="relative">
@@ -227,9 +316,9 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
                   <div
                     key={item.id}
                     onClick={() => handleItemClick(item)}
-                    className={`px-4 py-3 flex items-start gap-3 transition-colors ${
-                      item.href ? 'cursor-pointer hover:bg-slate-50' : 'cursor-pointer hover:bg-slate-50/70'
-                    } ${!item.read ? 'bg-rose-50/35' : 'bg-white'}`}
+                    className={`px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer hover:bg-slate-50 ${
+                      !item.read ? 'bg-rose-50/35' : 'bg-white'
+                    }`}
                   >
                     <div
                       className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${visual.iconWrap}`}
@@ -259,12 +348,9 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
                         {item.message}
                       </p>
 
-                      {item.href && (
-                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#8B1515]">
-                          <span>Open desk</span>
-                          <ArrowUpRight className="w-3 h-3" />
-                        </div>
-                      )}
+                      <div className="mt-1 text-[11px] font-medium text-slate-400">
+                        Click to view details
+                      </div>
                     </div>
 
                     <button
@@ -285,6 +371,132 @@ export default function NotificationBell({ variant = 'light' }: NotificationBell
           </div>
         </div>
       )}
+
+      {/* Notification Details Modal */}
+      {selectedNotification &&
+        modalVisual &&
+        modalCategory &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 bg-black/50 z-[90] flex items-center justify-center p-4 backdrop-blur-xs"
+            onClick={() => setSelectedNotification(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="notification-detail-title"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden"
+            >
+              {/* Modal Header */}
+              <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${modalVisual.iconWrap}`}
+                  >
+                    <modalVisual.Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${modalCategory.badgeClass}`}
+                      >
+                        {modalCategory.label}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {formatNotificationTime(selectedNotification.createdAt)}
+                      </span>
+                    </div>
+                    <h3
+                      id="notification-detail-title"
+                      className="text-base font-semibold text-slate-950 mt-1 break-words"
+                    >
+                      {selectedNotification.title}
+                    </h3>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedNotification(null)}
+                  aria-label="Close notification details"
+                  className="text-slate-400 hover:text-slate-700 p-1 rounded-md hover:bg-slate-100 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-5 space-y-4">
+                <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3.5 text-sm text-slate-800 leading-relaxed break-words">
+                  {selectedNotification.message}
+                </div>
+
+                <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 text-xs">
+                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                    <span className="text-slate-500 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Recorded Time</span>
+                    </span>
+                    <span className="font-medium text-slate-900 tabular-nums text-right">
+                      {formatFullTimestamp(selectedNotification.createdAt)}
+                    </span>
+                  </div>
+
+                  {selectedNotification.details?.map((detail, idx) => (
+                    <div
+                      key={`${detail.label}-${idx}`}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <span className="text-slate-500">{detail.label}</span>
+                      <span className="font-medium text-slate-900 text-right break-words">
+                        {detail.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idToRemove = selectedNotification.id;
+                    setSelectedNotification(null);
+                    removeNotification(idToRemove);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-[#8B1515] hover:bg-rose-50 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedNotification(null)}
+                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    Close
+                  </button>
+                  {selectedNotification.href && (
+                    <button
+                      type="button"
+                      onClick={() => handleNavigateFromModal(selectedNotification.href!)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#8B1515] hover:bg-[#721111] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <span>{getDestinationLabel(selectedNotification.href)}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

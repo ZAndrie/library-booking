@@ -344,7 +344,18 @@ export default function LaptopsView() {
         setCheckoutError(msg);
         toast.error(msg, 'Borrowing Failed');
       } else {
-        toast.success(`Laptop lent to ${composedName}.`, 'Laptop Lent Out');
+        toast.success(`Laptop lent to ${composedName}.`, 'Laptop Lent Out', {
+          href: '/laptops',
+          details: [
+            { label: 'Student', value: composedName },
+            ...(checkoutData.borrowerId ? [{ label: 'Student ID', value: checkoutData.borrowerId }] : []),
+            ...(checkoutData.laptopBarcode
+              ? [{ label: 'Barcode', value: checkoutData.laptopBarcode }]
+              : []),
+            { label: 'Borrowed', value: `${checkoutData.borrowedDate} at ${checkoutData.borrowedTime}` },
+            { label: 'Due Back', value: `${checkoutData.dueDate} at ${checkoutData.dueTime}` },
+          ],
+        });
         setShowCheckoutModal(false);
         setCheckoutData(createInitialLaptopLendingState(policies.operatingHoursEnd));
         fetchLoans(true);
@@ -386,7 +397,21 @@ export default function LaptopsView() {
       } else {
         toast.success(
           `Returned by ${returningLoan.borrowerName} (${returnCondition} condition).`,
-          'Laptop Returned'
+          'Laptop Returned',
+          {
+            href: '/laptops',
+            details: [
+              {
+                label: 'Laptop',
+                value: `${returningLoan.laptopId?.assetTag || 'Laptop'}${
+                  returningLoan.laptopId?.brand ? ` (${returningLoan.laptopId.brand} ${returningLoan.laptopId.model})` : ''
+                }`,
+              },
+              { label: 'Student', value: returningLoan.borrowerName },
+              { label: 'Return Condition', value: returnCondition },
+              ...(returnNotes.trim() ? [{ label: 'Notes', value: returnNotes.trim() }] : []),
+            ],
+          }
         );
         setReturningLoan(null);
         fetchLoans(true);

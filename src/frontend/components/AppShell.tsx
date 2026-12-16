@@ -174,10 +174,17 @@ export default function AppShell({ children }: AppShellProps) {
               ? `${b.roomId.name}${b.roomId.roomNumber ? ` (${b.roomId.roomNumber})` : ''}`
               : 'Discussion Room';
             const endStr = formatTime12h(getManilaTimeHHMM(new Date(b.endTime)));
+            const roomDetails = [
+              { label: 'Room', value: roomLabel },
+              { label: 'Student', value: b.borrowerName || 'Student' },
+              ...(b.courseAndYear ? [{ label: 'Course & Year', value: b.courseAndYear }] : []),
+              { label: 'Ended At', value: endStr },
+              ...(b.attendeesCount ? [{ label: 'Students', value: `${b.attendeesCount}` }] : []),
+            ];
             toast.warning(
               `${roomLabel} (${b.borrowerName}) passed allotted time at ${endStr}. Ready for check-out.`,
               'Room Time Ended',
-              { dedupeKey: key, href: '/rooms?filter=ended' }
+              { dedupeKey: key, href: '/rooms?filter=ended', details: roomDetails }
             );
           }
         });
@@ -199,6 +206,13 @@ export default function AppShell({ children }: AppShellProps) {
           const dueMs = dueDate.getTime();
           const dueStr = formatTime12h(getManilaTimeHHMM(dueDate));
           const unitLabel = l.laptopId?.assetTag || 'Laptop';
+          const loanDetails = [
+            { label: 'Laptop', value: unitLabel },
+            { label: 'Student', value: l.borrowerName || 'Student' },
+            ...(l.borrowerId ? [{ label: 'Student ID', value: l.borrowerId }] : []),
+            ...(l.courseAndYear ? [{ label: 'Course & Year', value: l.courseAndYear }] : []),
+            { label: 'Due Time', value: dueStr },
+          ];
 
           if (nowMs > dueMs + graceMs) {
             const overdueKey = `loan-overdue:${l._id}:${l.dueAt}`;
@@ -207,7 +221,7 @@ export default function AppShell({ children }: AppShellProps) {
               toast.error(
                 `${unitLabel} (${l.borrowerName}) is overdue — return was due at ${dueStr}.`,
                 'Laptop Overdue',
-                { dedupeKey: overdueKey, href: '/laptops?tab=overdue' }
+                { dedupeKey: overdueKey, href: '/laptops?tab=overdue', details: loanDetails }
               );
             }
           } else if (graceMinutes > 0) {
@@ -217,7 +231,7 @@ export default function AppShell({ children }: AppShellProps) {
               toast.warning(
                 `${unitLabel} (${l.borrowerName}) reached due time at ${dueStr} (${graceMinutes}m grace window active).`,
                 'Laptop Due Now',
-                { dedupeKey: dueKey, href: '/laptops' }
+                { dedupeKey: dueKey, href: '/laptops', details: loanDetails }
               );
             }
           }

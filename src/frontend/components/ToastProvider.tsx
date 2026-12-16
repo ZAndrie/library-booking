@@ -13,9 +13,15 @@ import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react'
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
+export interface NotificationDetail {
+  label: string;
+  value: string;
+}
+
 export interface ToastOptions {
   dedupeKey?: string;
   href?: string;
+  details?: NotificationDetail[];
   persist?: boolean;
   duration?: number;
 }
@@ -35,6 +41,7 @@ export interface NotificationItem {
   createdAt: string;
   read: boolean;
   href?: string;
+  details?: NotificationDetail[];
 }
 
 interface ToastItem extends Required<Pick<ToastInput, 'message' | 'type'>> {
@@ -203,6 +210,7 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
             createdAt: nowIso,
             read: false,
             href: normalized.href,
+            details: normalized.details,
           };
           return [entry, ...prev].slice(0, MAX_STORED_NOTIFICATIONS);
         });

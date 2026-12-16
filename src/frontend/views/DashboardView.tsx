@@ -272,7 +272,17 @@ export default function DashboardView() {
       } else {
         toast.success(
           `Booked ${selectedRoomForBooking.name} for ${bookingFormData.borrowerName}.`,
-          'Booking Saved'
+          'Booking Saved',
+          {
+            href: '/rooms',
+            details: [
+              { label: 'Room', value: `${selectedRoomForBooking.name} (${selectedRoomForBooking.roomNumber})` },
+              { label: 'Student', value: bookingFormData.borrowerName },
+              { label: 'Date', value: bookingFormData.date },
+              { label: 'Time', value: `${bookingFormData.startTime} – ${bookingFormData.endTime}` },
+              { label: 'Students', value: `${parsedUsers}` },
+            ],
+          }
         );
         setShowBookModal(false);
         fetchDashboardData();
@@ -338,7 +348,21 @@ export default function DashboardView() {
       } else {
         toast.success(
           `Laptop ${selectedLaptopForCheckout.assetTag} lent to ${composedName}.`,
-          'Laptop Lent Out'
+          'Laptop Lent Out',
+          {
+            href: '/laptops',
+            details: [
+              { label: 'Laptop', value: `${selectedLaptopForCheckout.assetTag} (${selectedLaptopForCheckout.brand} ${selectedLaptopForCheckout.model})` },
+              ...(checkoutFormData.laptopBarcode
+                ? [{ label: 'Barcode', value: checkoutFormData.laptopBarcode }]
+                : []),
+              { label: 'Student', value: composedName },
+              ...(checkoutFormData.borrowerId
+                ? [{ label: 'Student ID', value: checkoutFormData.borrowerId }]
+                : []),
+              { label: 'Due Back', value: `${checkoutFormData.dueDate} at ${checkoutFormData.dueTime}` },
+            ],
+          }
         );
         setShowCheckoutModal(false);
         fetchDashboardData();

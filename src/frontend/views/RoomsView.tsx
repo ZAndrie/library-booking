@@ -337,9 +337,22 @@ export default function RoomsView() {
         setBookingError(msg);
         toast.error(msg, 'Booking Failed');
       } else {
+        const selectedRoomObj = rooms.find((r) => r._id === bookingFormData.roomId);
         toast.success(
           `Booked for ${bookingFormData.borrowerName} (${bookingFormData.startTime} – ${bookingFormData.endTime}).`,
-          'Booking Saved'
+          'Booking Saved',
+          {
+            href: '/rooms',
+            details: [
+              ...(selectedRoomObj
+                ? [{ label: 'Room', value: `${selectedRoomObj.name} (${selectedRoomObj.roomNumber})` }]
+                : []),
+              { label: 'Student', value: bookingFormData.borrowerName },
+              { label: 'Date', value: bookingFormData.date },
+              { label: 'Time', value: `${bookingFormData.startTime} – ${bookingFormData.endTime}` },
+              { label: 'Students', value: `${parsedUsers}` },
+            ],
+          }
         );
         setShowBookingModal(false);
         setBookingFormData(createDynamicBookingState('', policies.maxSlotDurationHours));
@@ -440,13 +453,34 @@ export default function RoomsView() {
       if (!res.ok) {
         toast.error(data.error || 'Could not update booking');
       } else {
+        const updatedBooking = data.booking || bookings.find((b) => b._id === bookingId);
         toast.success(
           newStatus === 'completed'
             ? 'Room checked out and marked finished.'
             : newStatus === 'cancelled'
             ? 'Booking cancelled.'
             : 'Booking marked as no-show.',
-          newStatus === 'completed' ? 'Checked Out' : 'Booking Updated'
+          newStatus === 'completed' ? 'Checked Out' : 'Booking Updated',
+          {
+            href: newStatus === 'completed' ? '/rooms' : undefined,
+            details: [
+              ...(updatedBooking?.roomId?.name
+                ? [{ label: 'Room', value: `${updatedBooking.roomId.name}${updatedBooking.roomId.roomNumber ? ` (${updatedBooking.roomId.roomNumber})` : ''}` }]
+                : []),
+              ...(updatedBooking?.borrowerName
+                ? [{ label: 'Student', value: updatedBooking.borrowerName }]
+                : []),
+              {
+                label: 'New Status',
+                value:
+                  newStatus === 'completed'
+                    ? 'Checked Out (Completed)'
+                    : newStatus === 'cancelled'
+                    ? 'Cancelled'
+                    : 'No Show',
+              },
+            ],
+          }
         );
         fetchBookings();
         if (typeof window !== 'undefined') {
