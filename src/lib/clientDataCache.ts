@@ -166,18 +166,9 @@ export async function fetchClientPolicies(force = false): Promise<SystemPolicyDa
         specialDates: Array.isArray(d.setting.specialDates)
           ? d.setting.specialDates
           : DEFAULT_SYSTEM_POLICIES.specialDates,
-        departments:
-          Array.isArray(d.setting.departments) && d.setting.departments.length > 0
-            ? d.setting.departments
-            : DEFAULT_SYSTEM_POLICIES.departments,
-        courses:
-          Array.isArray(d.setting.courses) && d.setting.courses.length > 0
-            ? d.setting.courses
-            : DEFAULT_SYSTEM_POLICIES.courses,
-        yearLevels:
-          Array.isArray(d.setting.yearLevels) && d.setting.yearLevels.length > 0
-            ? d.setting.yearLevels
-            : DEFAULT_SYSTEM_POLICIES.yearLevels,
+        departments: Array.isArray(d.setting.departments) ? d.setting.departments : [],
+        courses: Array.isArray(d.setting.courses) ? d.setting.courses : [],
+        yearLevels: Array.isArray(d.setting.yearLevels) ? d.setting.yearLevels : [],
       };
       cachedPolicies = next;
       policiesFetchedAt = Date.now();

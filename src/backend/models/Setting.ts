@@ -68,7 +68,7 @@ const CourseSubSchema = new Schema<CourseProgramItem>(
   {
     code: { type: String, required: true, trim: true, uppercase: true },
     name: { type: String, required: true, trim: true },
-    department: { type: String, required: true, trim: true, uppercase: true },
+    department: { type: String, trim: true, uppercase: true, default: '' },
   },
   { _id: false }
 );
@@ -140,18 +140,13 @@ export async function getEffectiveSystemSettings(): Promise<SystemPolicyData> {
         fallbackEnd
       ),
       specialDates: normalizeSpecialDates(doc.specialDates),
-      departments:
-        Array.isArray(doc.departments) && doc.departments.length > 0
-          ? doc.departments.map((d) => ({ code: d.code, name: d.name }))
-          : DEFAULT_ACADEMIC_DEPARTMENTS,
-      courses:
-        Array.isArray(doc.courses) && doc.courses.length > 0
-          ? doc.courses.map((c) => ({ code: c.code, name: c.name, department: c.department }))
-          : DEFAULT_ACADEMIC_COURSES,
-      yearLevels:
-        Array.isArray(doc.yearLevels) && doc.yearLevels.length > 0
-          ? doc.yearLevels
-          : DEFAULT_YEAR_LEVELS,
+      departments: Array.isArray(doc.departments)
+        ? doc.departments.map((d) => ({ code: d.code, name: d.name }))
+        : [],
+      courses: Array.isArray(doc.courses)
+        ? doc.courses.map((c) => ({ code: c.code, name: c.name, department: c.department }))
+        : [],
+      yearLevels: Array.isArray(doc.yearLevels) ? doc.yearLevels : [],
     };
     cachedPolicies = resolved;
     cacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;

@@ -269,46 +269,70 @@ export default function LaptopLendingFormFields({
 
         <div>
           <label className="block font-medium text-slate-700 mb-1">Course / Program *</label>
-          <select
-            required
-            value={formData.course}
-            onChange={(e) => {
-              const nextCourse = e.target.value;
-              const matched = activePolicies.courses.find((c) => c.code === nextCourse);
-              setFormData({
-                ...formData,
-                course: nextCourse,
-                department: matched ? matched.department : formData.department,
-              });
-            }}
-            className="w-full bg-white border border-slate-300 rounded-lg px-2 py-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-          >
-            <option value="">Select course...</option>
-            {activePolicies.courses
-              .filter((c) => !formData.department || c.department === formData.department)
-              .map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} ({c.department})
-                </option>
-              ))}
-          </select>
+          {activePolicies.courses.length > 0 ? (
+            <select
+              required
+              value={formData.course}
+              onChange={(e) => {
+                const nextCourse = e.target.value;
+                const matched = activePolicies.courses.find((c) => c.code === nextCourse);
+                setFormData({
+                  ...formData,
+                  course: nextCourse,
+                  department: matched ? matched.department : formData.department,
+                });
+              }}
+              className="w-full bg-white border border-slate-300 rounded-lg px-2 py-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+            >
+              <option value="">Select course...</option>
+              {activePolicies.courses
+                .filter((c) => !formData.department || c.department === formData.department)
+                .map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code}{c.department ? ` (${c.department})` : ''}
+                  </option>
+                ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              required
+              placeholder="e.g. BSIT"
+              value={formData.course}
+              onChange={(e) =>
+                setFormData({ ...formData, course: e.target.value.toUpperCase() })
+              }
+              className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+            />
+          )}
         </div>
 
         <div>
           <label className="block font-medium text-slate-700 mb-1">Year Level *</label>
-          <select
-            required
-            value={formData.yearLevel}
-            onChange={(e) => setFormData({ ...formData, yearLevel: e.target.value })}
-            className="w-full bg-white border border-slate-300 rounded-lg px-2 py-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
-          >
-            <option value="">Select year...</option>
-            {activePolicies.yearLevels.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          {activePolicies.yearLevels.length > 0 ? (
+            <select
+              required
+              value={formData.yearLevel}
+              onChange={(e) => setFormData({ ...formData, yearLevel: e.target.value })}
+              className="w-full bg-white border border-slate-300 rounded-lg px-2 py-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+            >
+              <option value="">Select year...</option>
+              {activePolicies.yearLevels.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              required
+              placeholder="e.g. 1st Year"
+              value={formData.yearLevel}
+              onChange={(e) => setFormData({ ...formData, yearLevel: e.target.value })}
+              className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-slate-900 focus:ring-2 focus:ring-[#8B1515]/15 focus:border-[#8B1515] outline-none"
+            />
+          )}
         </div>
       </div>
 

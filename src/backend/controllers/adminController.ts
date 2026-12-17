@@ -431,12 +431,6 @@ export async function updateSystemSettings(req: NextRequest) {
           name: String(d?.name || '').trim(),
         }))
         .filter((d: any) => d.code && d.name);
-      if (cleanedDepartments.length === 0) {
-        return NextResponse.json(
-          { error: 'Please keep at least one College Department.' },
-          { status: 400 }
-        );
-      }
       setting.departments = cleanedDepartments;
     }
 
@@ -447,13 +441,7 @@ export async function updateSystemSettings(req: NextRequest) {
           name: String(c?.name || '').trim(),
           department: String(c?.department || '').trim().toUpperCase(),
         }))
-        .filter((c: any) => c.code && c.name && c.department);
-      if (cleanedCourses.length === 0) {
-        return NextResponse.json(
-          { error: 'Please keep at least one Course / Program.' },
-          { status: 400 }
-        );
-      }
+        .filter((c: any) => c.code && c.name);
       setting.courses = cleanedCourses;
     }
 
@@ -461,12 +449,6 @@ export async function updateSystemSettings(req: NextRequest) {
       const cleanedYears: string[] = Array.from(
         new Set<string>(body.yearLevels.map((y: any) => String(y || '').trim()).filter(Boolean))
       );
-      if (cleanedYears.length === 0) {
-        return NextResponse.json(
-          { error: 'Please keep at least one Year Level.' },
-          { status: 400 }
-        );
-      }
       setting.yearLevels = cleanedYears;
     }
 

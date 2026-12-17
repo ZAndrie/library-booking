@@ -48,33 +48,11 @@ export interface SystemPolicyData {
   yearLevels: string[];
 }
 
-export const DEFAULT_ACADEMIC_DEPARTMENTS: AcademicDepartmentItem[] = [
-  { code: 'CCIS', name: 'College of Computing and Information Sciences' },
-  { code: 'CABE', name: 'College of Accountancy, Business, and Entrepreneurship' },
-  { code: 'CEDAS', name: 'College of Education, Arts, and Sciences' },
-  { code: 'CHS', name: 'College of Health Sciences' },
-  { code: 'CJE', name: 'College of Criminal Justice Education' },
-];
+export const DEFAULT_ACADEMIC_DEPARTMENTS: AcademicDepartmentItem[] = [];
 
-export const DEFAULT_ACADEMIC_COURSES: CourseProgramItem[] = [
-  { code: 'BSIT', name: 'Bachelor of Science in Information Technology', department: 'CCIS' },
-  { code: 'BSCS', name: 'Bachelor of Science in Computer Science', department: 'CCIS' },
-  { code: 'BSA', name: 'Bachelor of Science in Accountancy', department: 'CABE' },
-  { code: 'BSBA', name: 'Bachelor of Science in Business Administration', department: 'CABE' },
-  { code: 'BSED', name: 'Bachelor of Secondary Education', department: 'CEDAS' },
-  { code: 'BEED', name: 'Bachelor of Elementary Education', department: 'CEDAS' },
-  { code: 'BSN', name: 'Bachelor of Science in Nursing', department: 'CHS' },
-  { code: 'BSCRIM', name: 'Bachelor of Science in Criminology', department: 'CJE' },
-];
+export const DEFAULT_ACADEMIC_COURSES: CourseProgramItem[] = [];
 
-export const DEFAULT_YEAR_LEVELS: string[] = [
-  '1st Year',
-  '2nd Year',
-  '3rd Year',
-  '4th Year',
-  '5th Year',
-  'Graduate',
-];
+export const DEFAULT_YEAR_LEVELS: string[] = [];
 
 export const DEFAULT_WEEKLY_SCHEDULE: WeeklyServiceDay[] = [
   { day: 'monday', label: 'Monday', isOpen: true, openTime: '08:00', closeTime: '17:00' },

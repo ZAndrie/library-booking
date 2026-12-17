@@ -448,54 +448,90 @@ export default function RoomBookingFormFields({
           <label className="block font-semibold text-slate-700 mb-1">
             Course / Program *
           </label>
-          <select
-            required
-            value={formData.course}
-            onChange={(e) => {
-              const nextCourse = e.target.value;
-              const matched = activePolicies.courses.find((c) => c.code === nextCourse);
-              setFormData((prev) => ({
-                ...prev,
-                course: nextCourse,
-                department: matched ? matched.department : prev.department,
-                courseAndYear: buildCombined(nextCourse, prev.yearLevel),
-              }));
-            }}
-            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-          >
-            <option value="">Select course...</option>
-            {filteredCourses.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code} ({c.department})
-              </option>
-            ))}
-          </select>
+          {activePolicies.courses.length > 0 ? (
+            <select
+              required
+              value={formData.course}
+              onChange={(e) => {
+                const nextCourse = e.target.value;
+                const matched = activePolicies.courses.find((c) => c.code === nextCourse);
+                setFormData((prev) => ({
+                  ...prev,
+                  course: nextCourse,
+                  department: matched ? matched.department : prev.department,
+                  courseAndYear: buildCombined(nextCourse, prev.yearLevel),
+                }));
+              }}
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+            >
+              <option value="">Select course...</option>
+              {filteredCourses.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code}{c.department ? ` (${c.department})` : ''}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              required
+              placeholder="e.g. BSIT"
+              value={formData.course}
+              onChange={(e) => {
+                const nextCourse = e.target.value.toUpperCase();
+                setFormData((prev) => ({
+                  ...prev,
+                  course: nextCourse,
+                  courseAndYear: buildCombined(nextCourse, prev.yearLevel),
+                }));
+              }}
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+            />
+          )}
         </div>
 
         <div>
           <label className="block font-semibold text-slate-700 mb-1">
             Year Level *
           </label>
-          <select
-            required
-            value={formData.yearLevel}
-            onChange={(e) => {
-              const nextYear = e.target.value;
-              setFormData((prev) => ({
-                ...prev,
-                yearLevel: nextYear,
-                courseAndYear: buildCombined(prev.course, nextYear),
-              }));
-            }}
-            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
-          >
-            <option value="">Select year...</option>
-            {activePolicies.yearLevels.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          {activePolicies.yearLevels.length > 0 ? (
+            <select
+              required
+              value={formData.yearLevel}
+              onChange={(e) => {
+                const nextYear = e.target.value;
+                setFormData((prev) => ({
+                  ...prev,
+                  yearLevel: nextYear,
+                  courseAndYear: buildCombined(prev.course, nextYear),
+                }));
+              }}
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+            >
+              <option value="">Select year...</option>
+              {activePolicies.yearLevels.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              required
+              placeholder="e.g. 1st Year"
+              value={formData.yearLevel}
+              onChange={(e) => {
+                const nextYear = e.target.value;
+                setFormData((prev) => ({
+                  ...prev,
+                  yearLevel: nextYear,
+                  courseAndYear: buildCombined(prev.course, nextYear),
+                }));
+              }}
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-[#8B1515] outline-none"
+            />
+          )}
         </div>
       </div>
     );
